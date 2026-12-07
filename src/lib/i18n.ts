@@ -203,6 +203,11 @@ const copyRows: CopyRow[] = [
   ["تغيير حالة نشر كورس", "Change course publishing status", "更改课程发布状态"], ["حفظ مستوى", "Save level", "保存阶段"], ["حذف مستوى", "Delete level", "删除阶段"], ["حفظ درس", "Save lesson", "保存课时"],
   ["حذف درس", "Delete lesson", "删除课时"], ["قبول طلب تحويل", "Approve transfer request", "批准转账申请"], ["رفض طلب تحويل", "Reject transfer request", "拒绝转账申请"],
   ["تحديث استشارة", "Update consultation", "更新咨询申请"], ["تحديث جلسة VIP", "Update VIP session", "更新 VIP 课程"], ["ربط فيديو", "Attach video", "关联视频"], ["إنشاء مستخدم", "Create user", "创建用户"],
+  ["إدارة المحتوى", "Content management", "内容管理"], ["الخصومات", "Discounts", "折扣"], ["أنواع الاستشارات", "Consultation types", "咨询类型"], ["المواعيد المتاحة", "Available slots", "可用时段"], ["حجوزات الاستشارات", "Consultation bookings", "咨询预约"],
+  ["كود الخصم", "Discount code", "优惠码"], ["نسبة", "Percent", "百分比"], ["مبلغ ثابت", "Fixed amount", "固定金额"], ["حد الاستخدام", "Usage limit", "使用上限"], ["عدد الاستخدامات", "Uses", "已使用"], ["يبدأ في", "Starts at", "开始时间"], ["ينتهي في", "Ends at", "结束时间"], ["إيقاف مؤقت", "Pause", "暂停"], ["إيقاف نهائي", "Stop", "停止"], ["استئناف", "Resume", "恢复"],
+  ["المحتوى", "Content", "内容"], ["قادم", "Upcoming", "即将上线"], ["متاح", "Available", "可用"], ["إضافة مستوى", "Add level", "添加阶段"], ["إضافة درس", "Add lesson", "添加课时"], ["رفع فيديو", "Upload video", "上传视频"], ["استبدال الفيديو", "Replace video", "替换视频"], ["حذف الفيديو", "Remove video", "删除视频"], ["تحريك", "Move", "移动"],
+  ["استشارة", "Consultation", "咨询"], ["المدة", "Duration", "时长"], ["السعر", "Price", "价格"], ["حجز استشارة", "Book a consultation", "预约咨询"], ["اختر نوع الاستشارة", "Choose a consultation type", "选择咨询类型"], ["اختر الموعد", "Choose a slot", "选择时间"], ["رقم الواتساب (مطلوب)", "WhatsApp number (required)", "WhatsApp 号码（必填）"], ["يجب أن يكون رقم الهاتف فعّالاً على واتساب", "Your phone number must be active on WhatsApp", "您的电话必须已开通 WhatsApp"], ["ملاحظات (اختياري)", "Notes (optional)", "备注（可选）"], ["تأكيد الحجز", "Confirm booking", "确认预约"], ["بانتظار تأكيد الإدارة بعد الدفع", "Awaiting admin confirmation after payment", "等待付款后的管理员确认"], ["الدفع المطلوب", "Amount due", "应付金额"], ["الخصم", "Discount", "折扣"], ["لا يوجد", "None", "无"], ["الموعد لم يعد متاحاً", "This slot is no longer available", "该时段已不可用"], ["الاستشارة غير متاحة", "This consultation is unavailable", "该咨询不可用"], ["لا توجد مواعيد متاحة حالياً.", "No slots are available right now.", "目前没有可用时段。"], ["حجز استشارة جديدة", "New consultation booking", "新的咨询预约"], ["تأكيد", "Confirm", "确认"], ["إلغاء", "Cancel", "取消"], ["إكمال", "Mark completed", "完成"], ["ملغى", "Cancelled", "已取消"], ["مؤكد", "Confirmed", "已确认"], ["مكتمل", "Completed", "已完成"], ["إضافة مواعيد", "Add slots", "添加时段"], ["التاريخ", "Date", "日期"], ["الوقت", "Time", "时间"], ["لا توجد استشارات بعد.", "No consultations yet.", "暂无咨询。"], ["طلب سابق", "Previous request", "历史申请"],
+  ["طلبات الدفع", "Payment requests", "付款申请"], ["لا توجد طلبات دفع.", "No payment requests.", "暂无付款申请。"], ["بانتظار الدفع", "Awaiting payment", "等待付款"], ["سعر المنتج", "Product price", "商品价格"], ["الإجمالي", "Total", "总计"], ["تأكيد الاستلام", "Confirm payment", "确认收款"], ["تم الإرسال", "Submitted", "已提交"],
 ];
 
 const UI_COPY = Object.fromEntries(copyRows.map(([source, enText, zhText]) => [source, { ar: source, en: enText, zh: zhText }])) as Record<string, Record<Lang, string>>;
@@ -223,7 +228,7 @@ export function formatDate(lang: Lang, date: Date): string {
   return new Intl.DateTimeFormat(lang === "ar" ? "ar" : lang === "zh" ? "zh-CN" : "en", { dateStyle: "full", timeStyle: "short" }).format(date);
 }
 
-export type ApiErrorContext = "checkout" | "manual-order" | "video" | "login" | "signup" | "consult" | "donation" | "progress" | "dashboard" | "session";
+export type ApiErrorContext = "checkout" | "manual-order" | "video" | "login" | "signup" | "consult" | "donation" | "progress" | "dashboard" | "session" | "coupon" | "booking";
 
 const apiErrorFallbacks: Record<ApiErrorContext, Record<Lang, string>> = {
   checkout: {
@@ -275,6 +280,16 @@ const apiErrorFallbacks: Record<ApiErrorContext, Record<Lang, string>> = {
     ar: "تعذّر التحقق من الجلسة، حاول تحديث الصفحة.",
     en: "Could not verify your session. Please refresh the page.",
     zh: "无法验证登录状态，请刷新页面。",
+  },
+  coupon: {
+    ar: "تعذّر التحقق من كود الخصم، حاول مرة أخرى.",
+    en: "Could not check the discount code. Please try again.",
+    zh: "无法验证优惠码，请重试。",
+  },
+  booking: {
+    ar: "تعذّر إتمام الحجز، حاول مرة أخرى.",
+    en: "Could not complete the booking. Please try again.",
+    zh: "无法完成预约，请重试。",
   },
 };
 

@@ -10,7 +10,7 @@ insert into public.site_settings (key, value) values
 on conflict (key) do nothing;
 
 insert into public.payment_methods (key, enabled, instructions_ar, instructions_en) values
-  ('stripe', true,
+  ('stripe', false,
    'الدفع الآمن بالبطاقة عبر Stripe.',
    'Secure card payment via Stripe.'),
   ('whatsapp_transfer', true,

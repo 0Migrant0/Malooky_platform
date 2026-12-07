@@ -53,7 +53,6 @@ export const shadows = {
  */
 export const videoSecurity = {
   tokenTtlSeconds: 60 * 60 * 4, // صلاحية رابط التشغيل الموقّع
-  playbackTicketSeconds: 60 * 10, // صلاحية تذكرة المشغّل قبل تبديل الرابط
   hlsAes128: true, // تفعيل HLS AES-128 (File DRM) في Bunny
   drm: { enabled: false, widevine: true, fairplay: true }, // DRM اختياري لاحقاً
   tokenRateLimit: { limit: 60, windowMs: 60_000 },

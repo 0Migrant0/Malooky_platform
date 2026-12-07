@@ -33,18 +33,23 @@ describe("retired product surfaces", () => {
     expect(dashboard).not.toContain("VipTab");
   });
 
-  it("replaces database-backed consultation intake with the WhatsApp contact flow", () => {
+  it("offers consultation booking instead of the private-lesson WhatsApp link", () => {
     const page = source("../app/(site)/consult/page.tsx");
+    const booking = source("../app/(site)/consult/ConsultBooking.tsx");
 
-    expect(page).toContain("buildTrainerWhatsAppUrl");
-    expect(page).toContain("process.env.NEXT_PUBLIC_TRAINER_WHATSAPP_NUMBER");
-    expect(page).toContain("role=\"status\"");
-    expect(page).toContain("whatsappUrl ? (");
-    expect(page).toContain("نعتذر، خدمة حجز الدروس الخاصة عبر واتساب غير متاحة حالياً. يُرجى المحاولة لاحقاً.");
-    expect(page).not.toContain("على مسؤول الموقع ضبط NEXT_PUBLIC_TRAINER_WHATSAPP_NUMBER");
-    expect(page).not.toContain("لم يتم إعداد رقم واتساب صالح للأستاذ بعد.");
-    expect(page).not.toContain(": <div role=\"status\"");
-    expect(page).not.toContain("/api/consult");
+    expect(page).toContain("consultation_slots");
+    expect(page).toContain('redirect("/login?next=/consult")');
+    expect(page).toContain("ConsultBooking");
+    expect(page).not.toContain("buildTrainerWhatsAppUrl");
     expect(page).not.toContain("<form");
+
+    expect(booking).toContain('fetch("/api/consult"');
+    expect(booking).toContain('fetch("/api/coupon/validate"');
+    expect(booking).toContain("يجب أن يكون رقم الهاتف فعّالاً على واتساب");
+    expect(booking).not.toContain("درس خاص");
+  });
+
+  it("labels the navigation entry as consultations", () => {
+    expect(source("../components/SiteFooter.tsx")).toContain('source="استشارات"');
   });
 });

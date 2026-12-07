@@ -36,13 +36,21 @@ describe("POST /api/stripe/webhook persistence", () => {
   ] as const)("returns sanitized failure and no success acknowledgment when %s fails", async (_effect, operation, event) => {
     const secret = "provider detail with credentials";
     mocks.constructEvent.mockReturnValue(event);
-    mocks.db = createFakeSupabase({}, { [operation]: { message: secret } });
+    mocks.db = createFakeSupabase({ courses: [{ id: "course-1", is_published: true }] }, { [operation]: { message: secret } });
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await request();
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "حدث خطأ، حاول مرة أخرى" });
     expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
+  });
+
+  it("refuses to grant access for an unpublished course", async () => {
+    mocks.constructEvent.mockReturnValue(courseEvent);
+    mocks.db = createFakeSupabase({ courses: [{ id: "course-1", is_published: false }] });
+    const response = await request();
+    expect(response.status).toBe(404);
+    expect(mocks.db?.writes).toEqual([]);
   });
 
   it("acknowledges a completed donation only after its insert succeeds", async () => {

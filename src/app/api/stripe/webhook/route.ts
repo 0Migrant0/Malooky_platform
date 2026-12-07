@@ -40,6 +40,9 @@ async function postWebhook(req: Request) {
   }
 
   if (metadata.kind === "course" && metadata.userId && metadata.courseId) {
+    const { data: paidCourse, error: paidCourseError } = await db.from("courses").select("id").eq("id", metadata.courseId).eq("is_published", true).maybeSingle();
+    if (paidCourseError) return failedApiOperation("/api/stripe/webhook", paidCourseError);
+    if (!paidCourse) return apiErrorResponse(404, "الكورس غير موجود");
     const { error } = await db.from("access").upsert(
       { user_id: metadata.userId, course_id: metadata.courseId, source: "purchase" },
       { onConflict: "user_id,course_id,level_id" },
