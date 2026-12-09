@@ -88,16 +88,38 @@ async function run() {
     JSON.stringify(rejected),
   );
 
+  // Consultations: type + dated slot + student booking (replaces the retired intake form).
+  const consultType = await action(C, "upsertConsultationType", { title_ar: "Temp consult " + stamp, duration_minutes: 30, price_cents: 1000, is_active: true });
+  const consultTypeId = consultType.data && consultType.data.id;
+  track("consultTypes", consultTypeId);
+  check("consultation type created", ok(consultType) && !!consultTypeId, JSON.stringify(consultType.data));
+  const slotStart = new Date(Date.now() + 86400000).toISOString();
+  const slotRes = await action(C, "createConsultationSlots", { typeId: consultTypeId, startsAt: [slotStart] });
+  const slotRows = await rows("consultation_slots?select=id,status&type_id=eq." + consultTypeId);
+  check("consultation slot created open", ok(slotRes) && slotRows.length === 1 && slotRows[0].status === "open", JSON.stringify(slotRows));
+  const booked = await api("/api/consult", {
+    method: "POST",
+    cookie: studentCookie,
+    body: { slotId: slotRows[0] && slotRows[0].id, name: "Temp consult", email: studentEmail, whatsapp: "+10000000000", note: "temp" },
+  });
+  check("student books a consultation", booked.status === 200 && booked.data && booked.data.ok === true, JSON.stringify(booked.data));
+  const bookingRows = await rows("consultation_bookings?select=id,status,amount_cents&user_id=eq." + studentId);
+  const bookingId = bookingRows[0] && bookingRows[0].id;
+  track("consultBookings", bookingId);
+  check("booking stored pending with the type price", !!bookingId && bookingRows[0].status === "pending" && bookingRows[0].amount_cents === 1000, JSON.stringify(bookingRows));
+  const confirmed = await action(C, "setBookingStatus", { id: bookingId, status: "confirmed" });
+  const confirmedRow = await rows("consultation_bookings?select=status&id=eq." + bookingId);
+  check("setBookingStatus -> confirmed", ok(confirmed) && confirmedRow[0] && confirmedRow[0].status === "confirmed", JSON.stringify(confirmedRow));
+
+  // Legacy intake archive stays read-only but keeps its status lifecycle.
   const consultEmail = "temp-consult-e2e-" + stamp + "@test.dev";
   track("consultEmails", consultEmail);
-  const consult = await api("/api/consult", {
+  const seededConsult = await rest("consult_requests", {
     method: "POST",
-    body: { name: "Temp consult", email: consultEmail, message: "temp consult message" },
+    body: { name: "Temp consult", email: consultEmail, message: "archived intake" },
   });
-  check("public consult form accepted", consult.status === 200 && consult.data && consult.data.ok === true, JSON.stringify(consult.data));
-  const consultRows = await rows("consult_requests?select=id,status&order=created_at.desc&limit=1");
-  const consultId = consultRows[0] && consultRows[0].id;
-  check("consult request stored", !!consultId, JSON.stringify(consultRows));
+  const consultId = seededConsult.data && seededConsult.data[0] && seededConsult.data[0].id;
+  check("archived consult request stored", !!consultId, JSON.stringify(seededConsult.data));
   const contacted = await action(C, "setConsultStatus", { id: consultId, status: "contacted" });
   const contactedRow = await rows("consult_requests?select=status&id=eq." + consultId);
   check("setConsultStatus -> contacted", ok(contacted) && contactedRow[0] && contactedRow[0].status === "contacted", JSON.stringify(contactedRow));
@@ -110,7 +132,7 @@ async function run() {
   const audit = await rows("admin_audit_logs?select=action,entity_type,actor_email&actor_email=eq." + encodeURIComponent(ADMIN_EMAIL));
   const actionsSeen = new Set(audit.map((a) => a.action));
   check("audit log received rows", audit.length > 0, "rows=" + audit.length);
-  const expected = ["createUser", "setRole", "grant", "revoke", "upsertCourse", "approveOrder", "rejectOrder", "setConsultStatus"];
+  const expected = ["createUser", "setRole", "grant", "revoke", "upsertCourse", "approveOrder", "rejectOrder", "upsertConsultationType", "createConsultationSlots", "setBookingStatus", "setConsultStatus"];
   const missing = expected.filter((a) => !actionsSeen.has(a));
   check("audit covers people/course/order/consult actions", missing.length === 0, "missing=" + JSON.stringify(missing));
   const actors = Array.from(new Set(audit.map((a) => a.actor_email)));

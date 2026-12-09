@@ -12,11 +12,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [requestId, setRequestId] = useState(0);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setRequestId((id) => id + 1);
     setBusy(true);
     setErr(null);
     try {
@@ -48,11 +46,11 @@ export default function LoginPage() {
         <form onSubmit={submit} style={{ display: "grid", gap: 14, marginTop: 20 }}>
           <div>
             <label className="label">{tr("البريد الإلكتروني")}</label>
-            <input className="input" type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setErr(null); setRequestId((id) => id + 1); }} placeholder="you@example.com" />
+            <input className="input" type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setErr(null); }} placeholder="you@example.com" />
           </div>
           <div>
             <label className="label">{tr("كلمة المرور")}</label>
-            <input className="input" type="password" required value={password} onChange={(e) => { setPassword(e.target.value); setErr(null); setRequestId((id) => id + 1); }} placeholder="••••••••" />
+            <input className="input" type="password" required value={password} onChange={(e) => { setPassword(e.target.value); setErr(null); }} placeholder="••••••••" />
           </div>
           {err !== null && <div role="alert" style={{ color: "var(--danger)", fontSize: 14 }}>{localizeApiError(lang, err, "login")}</div>}
           <button className="btn btn-primary" disabled={busy} type="submit">

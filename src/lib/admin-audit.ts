@@ -38,6 +38,19 @@ const TARGETS: Record<string, (payload: Record<string, unknown>) => Omit<AuditCo
   setConsultStatus: (p) => ({ table: "consult_requests", entityType: "consult_request", filters: p.id ? [["id", String(p.id)]] : [] }),
   setVip: () => ({ table: "vip_config", entityType: "vip_config", filters: [["id", "1"]] }),
   attachVideo: (p) => ({ table: "lesson_videos", entityType: "lesson_video", filters: p.lessonId ? [["lesson_id", String(p.lessonId)], ["lang", p.lang === "en" ? "en" : "ar"]] : [] }),
+  detachVideo: (p) => ({ table: "lesson_videos", entityType: "lesson_video", filters: p.lessonId ? [["lesson_id", String(p.lessonId)], ["lang", p.lang === "en" ? "en" : "ar"]] : [] }),
+  moveContent: (p) => ({
+    table: p.entity === "course" ? "courses" : p.entity === "level" ? "levels" : "lessons",
+    entityType: p.entity === "course" ? "course" : p.entity === "level" ? "level" : "lesson",
+    filters: p.id ? [["id", String(p.id)]] : [],
+  }),
+  setCouponStatus: (p) => ({ table: "coupons", entityType: "coupon", filters: p.code ? [["code", String(p.code).toUpperCase()]] : [] }),
+  upsertConsultationType: (p) => ({ table: "consultation_types", entityType: "consultation_type", filters: p.id ? [["id", String(p.id)]] : [] }),
+  deleteConsultationType: (p) => ({ table: "consultation_types", entityType: "consultation_type", filters: p.id ? [["id", String(p.id)]] : [] }),
+  createConsultationSlots: (p) => ({ table: "consultation_slots", entityType: "consultation_slot", filters: p.typeId ? [["type_id", String(p.typeId)]] : [] }),
+  deleteConsultationSlot: (p) => ({ table: "consultation_slots", entityType: "consultation_slot", filters: p.id ? [["id", String(p.id)]] : [] }),
+  setConsultationSlotStatus: (p) => ({ table: "consultation_slots", entityType: "consultation_slot", filters: p.id ? [["id", String(p.id)]] : [] }),
+  setBookingStatus: (p) => ({ table: "consultation_bookings", entityType: "consultation_booking", filters: p.id ? [["id", String(p.id)]] : [] }),
   createUser: () => ({ table: "profiles", entityType: "profile", filters: [] }),
 };
 

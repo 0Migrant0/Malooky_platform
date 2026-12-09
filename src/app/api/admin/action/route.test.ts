@@ -23,7 +23,7 @@ vi.mock("@/lib/admin-audit", () => ({
 
 import { POST } from "./route";
 
-const existingOrder = { id: "order-1", user_id: "student-1", email: "student@example.test", course_id: "course-1", level_id: null };
+const existingOrder = { id: "order-1", user_id: "student-1", email: "student@example.test", course_id: "course-1", level_id: null, status: "pending" };
 let newUserOrder = { ...existingOrder, id: "order-new-user", user_id: null as string | null };
 const secret = "database credential detail";
 
@@ -100,6 +100,7 @@ describe("POST /api/admin/action retired VIP operations", () => {
 
 describe("POST /api/admin/action approveOrder", () => {
   beforeEach(() => {
+    existingOrder.status = "pending";
     newUserOrder = { ...existingOrder, id: "order-new-user", user_id: null };
     mocks.db = approvalDb();
     mocks.createUser.mockReset().mockResolvedValue({ data: { user: { id: mocks.createdUserId } }, error: null });
@@ -150,6 +151,17 @@ describe("POST /api/admin/action approveOrder", () => {
     expect(await response.json()).toMatchObject({ ok: true, id: existingOrder.id, userId: existingOrder.user_id });
     expect(mocks.db?.writes.some(({ table, operation }) => table === "access" && operation === "upsert")).toBe(true);
     expect(mocks.db?.writes.some(({ table, operation }) => table === "manual_orders" && operation === "update")).toBe(true);
+  });
+
+  it("returns alreadyApproved on a repeat approval without granting or creating anything", async () => {
+    existingOrder.status = "approved";
+    mocks.createUser.mockClear();
+    mocks.db = approvalDb();
+    const response = await request(existingOrder.id);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, id: existingOrder.id, alreadyApproved: true });
+    expect(mocks.createUser).not.toHaveBeenCalled();
+    expect(mocks.db?.writes.some(({ operation }) => operation === "upsert" || operation === "insert")).toBe(false);
   });
 
   it.each(["access.upsert", "manual_orders.update"])("recovers a created user after %s fails, without creating a duplicate on retry", async (failedOperation) => {
@@ -253,6 +265,41 @@ describe("POST /api/admin/action constraint errors", () => {
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "حدث خطأ، حاول مرة أخرى" });
     expect(logger).toHaveBeenCalledWith("[api-error]", { route: "/api/admin/action", classification: "unexpected" });
+  });
+});
+
+describe("POST /api/admin/action safety rails", () => {
+  function requestAction(action: string, payload: Record<string, unknown>) {
+    return POST(new Request("http://localhost/api/admin/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, payload }),
+    }));
+  }
+
+  beforeEach(() => {
+    mocks.db = createFakeSupabase({ consult_requests: [{ id: "c-1", status: "new" }] });
+    mocks.captureAudit.mockReset().mockResolvedValue(null);
+    mocks.writeAudit.mockReset().mockResolvedValue(undefined);
+    mocks.createUser.mockReset().mockResolvedValue({ data: { user: { id: "u-1" } }, error: null });
+  });
+
+  it("rejects an unscoped revoke without deleting anything", async () => {
+    const response = await requestAction("revoke", { userId: "student-1" });
+    expect(response.status).toBe(400);
+    expect(mocks.db?.writes).toEqual([]);
+  });
+
+  it("rejects an arbitrary consult status without writing", async () => {
+    const response = await requestAction("setConsultStatus", { id: "c-1", status: "archived" });
+    expect(response.status).toBe(400);
+    expect(mocks.db?.writes).toEqual([]);
+  });
+
+  it("rejects an admin-created password below the signup floor", async () => {
+    const response = await requestAction("createUser", { email: "a@example.test", password: "short6" });
+    expect(response.status).toBe(400);
+    expect(mocks.createUser).not.toHaveBeenCalled();
   });
 });
 

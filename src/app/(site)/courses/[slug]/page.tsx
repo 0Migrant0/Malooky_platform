@@ -33,9 +33,10 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
       price_cents: level.price_cents,
     }));
     let courseLessons: PublicCourseLesson[] = [];
+    let videos: Array<{ lesson_id: string; lang: "ar" | "en" }> = [];
     if (levels.length) {
       const [lessonsRes] = await loadRequiredPageQueries(() => Promise.all([
-        db.from("lessons").select("id,level_id,subsection,title_ar,title_en,is_free_preview").in("level_id", levels.map((level) => level.id)).order("sort"),
+        db.from("lessons").select("id,level_id,subsection,title_ar,title_en,is_free_preview,kind").in("level_id", levels.map((level) => level.id)).order("sort"),
       ]));
       courseLessons = ((lessonsRes.data || []) as PublicCourseLesson[]).map((lesson) => ({
         id: lesson.id,
@@ -44,14 +45,35 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
         title_ar: lesson.title_ar,
         title_en: lesson.title_en,
         is_free_preview: lesson.is_free_preview,
-      }));
+        kind: lesson.kind,
+      }) as PublicCourseLesson);
+      if (courseLessons.length) {
+        const [videosRes] = await loadRequiredPageQueries(() => Promise.all([
+          db.from("lesson_videos").select("lesson_id,lang").in("lesson_id", courseLessons.map((lesson) => lesson.id)),
+        ]));
+        videos = ((videosRes.data || []) as Array<{ lesson_id: string; lang: "ar" | "en" }>);
+      }
     }
-    return { course, levels, courseLessons };
+    const methodsRes = await db.from("payment_methods").select("key,enabled");
+    const methods = (methodsRes.data || []) as Array<{ key: string; enabled: boolean }>;
+    const stripeEnabled = methods.some((method) => method.key === "stripe" && method.enabled);
+    const manualEnabled = methods.length === 0 || methods.some((method) => method.key === "whatsapp_transfer" && method.enabled);
+    return { course, levels, courseLessons, videos, stripeEnabled, manualEnabled };
   });
   if (!result.ok) return <LocalizedPageFailure reason={result.reason} />;
   if (!result.data) notFound();
 
   const session = await loadPageData("course-detail-session", () => getUserFromCookies({ throwOnError: true }));
   if (!session.ok) return <LocalizedPageFailure reason={session.reason} />;
-  return <LocalizedCourseDetail course={result.data.course} levels={result.data.levels} lessons={result.data.courseLessons} loggedIn={Boolean(session.data)} />;
+  return (
+    <LocalizedCourseDetail
+      course={result.data.course}
+      levels={result.data.levels}
+      lessons={result.data.courseLessons}
+      videos={result.data.videos}
+      stripeEnabled={result.data.stripeEnabled}
+      manualEnabled={result.data.manualEnabled}
+      loggedIn={Boolean(session.data)}
+    />
+  );
 }

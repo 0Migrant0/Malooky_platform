@@ -18,7 +18,7 @@ export default function SiteFooter() {
           <div className="font-head" style={{ fontWeight: 600, marginBottom: 10 }}><LocalizedCopy source="روابط" /></div>
           <div style={{ display: "grid", gap: 6, fontSize: 14.5 }}>
             <Link href="/courses"><LocalizedCopy source="الكورسات" /></Link>
-            <Link href="/consult"><LocalizedCopy source="دروس خاصة" /></Link>
+            <Link href="/consult"><LocalizedCopy source="استشارات" /></Link>
             <Link href="/donate"><LocalizedCopy source="تبرع" /></Link>
             <Link href="/login"><LocalizedCopy source="تسجيل الدخول" /></Link>
           </div>

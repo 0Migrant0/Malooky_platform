@@ -1,28 +1,44 @@
-"use client";
+import { redirect } from "next/navigation";
+import { supabaseAdmin, getUserFromCookies } from "@/lib/supabase";
+import type { ConsultationSlot, ConsultationType } from "@/lib/types";
+import ConsultBooking from "./ConsultBooking";
+import LocalizedPageFailure from "@/components/LocalizedPageFailure";
+import { loadPageData } from "@/lib/page-data";
+import { loadRequiredPageQueries } from "@/lib/server-page-queries";
 
-import { useLang } from "@/components/LangProvider";
-import { buildTrainerWhatsAppUrl } from "@/lib/whatsapp";
+export const dynamic = "force-dynamic";
+export const metadata = { title: "الاستشارات" };
 
-export default function ConsultPage() {
-  const { tr } = useLang();
-  const whatsappUrl = buildTrainerWhatsAppUrl(
-    process.env.NEXT_PUBLIC_TRAINER_WHATSAPP_NUMBER,
-    tr("مرحباً، أود الاستفسار عن حجز درس خاص."),
+export default async function ConsultPage() {
+  const session = await loadPageData("consultation-session", () => getUserFromCookies({ throwOnError: true }));
+  if (!session.ok) return <LocalizedPageFailure reason={session.reason} />;
+  const me = session.data;
+  if (!me) redirect("/login?next=/consult");
+
+  const result = await loadPageData("consultation", async () => {
+    const db = supabaseAdmin();
+    const [typesRes, slotsRes] = await loadRequiredPageQueries(() => Promise.all([
+      db.from("consultation_types").select("*").eq("is_active", true).order("sort"),
+      db.from("consultation_slots").select("*").eq("status", "open").gt("starts_at", new Date().toISOString()).order("starts_at"),
+    ]));
+    const profile = await db.from("profiles").select("full_name,whatsapp,email").eq("id", me.id).maybeSingle();
+    return {
+      types: (typesRes.data || []) as ConsultationType[],
+      slots: (slotsRes.data || []) as ConsultationSlot[],
+      profile: profile.error ? null : (profile.data as { full_name?: string | null; whatsapp?: string | null; email?: string | null } | null),
+    };
+  });
+  if (!result.ok) return <LocalizedPageFailure reason={result.reason} />;
+
+  return (
+    <ConsultBooking
+      types={result.data.types}
+      slots={result.data.slots}
+      user={{
+        name: result.data.profile?.full_name || "",
+        email: result.data.profile?.email || me.email,
+        whatsapp: result.data.profile?.whatsapp || "",
+      }}
+    />
   );
-
-  return <div className="container" style={{ maxWidth: 560, padding: "70px 20px" }}>
-    <h1 className="section-title">{tr("دروس خاصة مباشرة عبر واتساب")}</h1>
-    {whatsappUrl && <p className="muted" style={{ marginTop: 4 }}>{tr("راسل الأستاذ مباشرة على واتساب لترتيب درس خاص.")}</p>}
-    <div className="card pad" style={{ display: "grid", gap: 14, marginTop: 22, textAlign: "center" }}>
-      {whatsappUrl ? (
-        <a className="btn btn-primary" href={whatsappUrl} target="_blank" rel="noreferrer">
-          {tr("تواصل عبر واتساب")}
-        </a>
-      ) : (
-        <p role="status" className="muted" style={{ margin: 0 }}>
-          {tr("نعتذر، خدمة حجز الدروس الخاصة عبر واتساب غير متاحة حالياً. يُرجى المحاولة لاحقاً.")}
-        </p>
-      )}
-    </div>
-  </div>;
 }

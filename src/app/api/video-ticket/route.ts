@@ -25,7 +25,7 @@ async function postVideoTicket(req: Request) {
   if (!rl.ok) return apiErrorResponse(429, "طلبات كثيرة جداً");
 
   if (!bunnyConfigured()) {
-    return apiErrorResponse(503, "إعدادات Bunny غير مكتملة — أضف مفاتيح البيئة (BUNNY_LIBRARY_ID, BUNNY_STREAM_KEY, BUNNY_TOKEN_AUTH_KEY)");
+    return apiErrorResponse(503, "الخدمة غير مهيأة حالياً، حاول مرة أخرى لاحقاً.", "video");
   }
 
   let body: Record<string, unknown> | null;

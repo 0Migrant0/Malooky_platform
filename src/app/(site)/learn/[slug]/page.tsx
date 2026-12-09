@@ -31,25 +31,32 @@ export default async function LearnPage({
     const course = courseRes.data as Course | null;
     if (!course || !course.is_published) return null;
 
-    const [levelsRes, lessonsRes, accessRes, progressRes] = await loadRequiredPageQueries(() => Promise.all([
+    const [levelsRes, lessonsRes, videosRes, accessRes, progressRes] = await loadRequiredPageQueries(() => Promise.all([
       db.from("levels").select("*").eq("course_id", course.id).order("sort"),
       db.from("lessons").select("*").order("sort"),
+      db.from("lesson_videos").select("lesson_id,lang"),
       db.from("access").select("course_id,level_id,source").eq("user_id", me.id),
       db.from("progress").select("lesson_id,completed").eq("user_id", me.id),
     ]));
     const levels = (levelsRes.data || []) as Level[];
     const allLessons = (lessonsRes.data || []) as Lesson[];
+    const videoRows = (videosRes.data || []) as Array<{ lesson_id: string }>;
+    // Upcoming lessons (video lessons with no upload yet) are not watchable, so the
+    // learning room only receives lessons that actually have content.
+    const availableLessons = allLessons.filter((lesson) => lesson.kind !== "video" || videoRows.some((video) => video.lesson_id === lesson.id));
+    const upcomingLessons = allLessons.filter((lesson) => lesson.kind === "video" && levels.some((level) => level.id === lesson.level_id) && !videoRows.some((video) => video.lesson_id === lesson.id));
     return {
       course,
       levels,
-      lessons: allLessons.filter((lesson) => levels.some((level) => level.id === lesson.level_id)),
+      lessons: availableLessons.filter((lesson) => levels.some((level) => level.id === lesson.level_id)),
+      upcoming: upcomingLessons.map((lesson) => ({ id: lesson.id, level_id: lesson.level_id, subsection: lesson.subsection, title_ar: lesson.title_ar, title_en: lesson.title_en })),
       access: (accessRes.data || []) as Access[],
       progress: (progressRes.data || []) as Progress[],
     };
   });
   if (!result.ok) return <LocalizedPageFailure reason={result.reason} />;
   if (!result.data) notFound();
-  const { course: c, levels, lessons, access, progress } = result.data;
+  const { course: c, levels, lessons, upcoming, access, progress } = result.data;
 
   // المستوى الابتدائي: من الرابط أو أول مستوى مفتوح
   let level = levels.find((lv) => lv.id === sp.level) || null;
@@ -75,6 +82,7 @@ export default async function LearnPage({
       slug={slug}
       levels={JSON.parse(JSON.stringify(levels))}
       lessons={JSON.parse(JSON.stringify(lessons))}
+      upcoming={upcoming}
       access={access}
       progress={progress}
       currentLevelId={level.id}

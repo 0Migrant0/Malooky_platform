@@ -72,6 +72,15 @@ async function run() {
   const videos = await rows("lesson_videos?select=id,lang,bunny_video_id&lesson_id=eq." + lessonId);
   check("attachVideo links a Bunny id", ok(av) && videos.length === 1 && videos[0].bunny_video_id === "temp-video-id", JSON.stringify(videos));
 
+  const dupVideo = await action(C, "attachVideo", { lessonId: lessonId, bunnyVideoId: "temp-video-2", lang: "ar" });
+  check("attachVideo refuses a duplicate language", dupVideo.status === 409, dupVideo.status + " " + JSON.stringify(dupVideo.data));
+  const enVideo = await action(C, "attachVideo", { lessonId: lessonId, bunnyVideoId: "temp-video-en", lang: "en" });
+  const twoVideos = await rows("lesson_videos?select=lang&lesson_id=eq." + lessonId);
+  check("attachVideo accepts the other language", ok(enVideo) && twoVideos.length === 2, JSON.stringify(twoVideos));
+
+  const moved = await action(C, "moveContent", { entity: "lesson", id: lessonId, direction: "up" });
+  check("moveContent accepts a sort move", ok(moved), JSON.stringify(moved.data));
+
   const pub = await action(C, "setCoursePublished", { id: courseId, is_published: true });
   const published = await rows("courses?id=eq." + courseId + "&select=is_published");
   const anonSee = await rest("courses?select=id&is_published=eq.true&id=eq." + courseId, { key: H.AKEY });
@@ -123,6 +132,9 @@ async function run() {
   const cp = await action(C, "upsertCoupon", { code: "TEMP-COUPON", percent_off: 25, active: true });
   const cpRows = await rows("coupons?select=code,percent_off&code=eq.TEMP-COUPON");
   check("upsertCoupon writes the row", ok(cp) && cpRows[0] && cpRows[0].percent_off === 25, JSON.stringify(cpRows));
+  const cpPause = await action(C, "setCouponStatus", { code: "TEMP-COUPON", status: "paused" });
+  const cpPaused = await rows("coupons?select=status&code=eq.TEMP-COUPON");
+  check("setCouponStatus pauses the coupon", ok(cpPause) && cpPaused[0] && cpPaused[0].status === "paused", JSON.stringify(cpPaused));
   const cpDel = await action(C, "deleteCoupon", { code: "TEMP-COUPON" });
   const cpGone = await rows("coupons?select=code&code=eq.TEMP-COUPON");
   check("deleteCoupon removes the row", ok(cpDel) && cpGone.length === 0, JSON.stringify(cpGone));

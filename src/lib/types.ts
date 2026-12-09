@@ -76,7 +76,7 @@ export interface Lesson {
 
 export type PublicCourse = Pick<Course, "id" | "slug" | "title_ar" | "title_en" | "subtitle_ar" | "subtitle_en" | "price_cents" | "is_free">;
 export type PublicCourseLevel = Pick<Level, "id" | "course_id" | "title_ar" | "title_en" | "description_ar" | "description_en" | "sort" | "is_free" | "price_cents">;
-export type PublicCourseLesson = Pick<Lesson, "id" | "level_id" | "subsection" | "title_ar" | "title_en" | "is_free_preview">;
+export type PublicCourseLesson = Pick<Lesson, "id" | "level_id" | "subsection" | "title_ar" | "title_en" | "is_free_preview" | "kind">;
 
 export interface Progress {
   user_id?: string;
@@ -110,11 +110,19 @@ export interface Package {
   sort: number;
 }
 
+export type DiscountType = "percent" | "amount";
+export type CouponStatus = "active" | "paused" | "stopped";
+
 export interface Coupon {
   code: string;
-  percent_off: number;
-  active: boolean;
+  discount_type: DiscountType;
+  percent_off: number | null;
+  amount_off_cents: number | null;
+  max_uses: number | null;
+  used_count: number;
+  starts_at: string | null;
   expires_at: string | null;
+  status: CouponStatus;
 }
 
 export interface ManualOrder {
@@ -125,12 +133,62 @@ export interface ManualOrder {
   package_id: string | null;
   course_id: string | null;
   level_id: string | null;
+  /** Final amount after discount. */
   amount: number | null;
+  list_amount: number | null;
+  discount_cents: number;
+  coupon_code: string | null;
   proof_url: string;
   whatsapp: string;
   status: "pending" | "approved" | "rejected";
   note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
   created_at: string;
+}
+
+export interface ConsultationType {
+  id: string;
+  title_ar: string;
+  title_en: string | null;
+  description_ar: string | null;
+  description_en: string | null;
+  duration_minutes: number;
+  price_cents: number;
+  is_active: boolean;
+  sort: number;
+  created_at: string;
+}
+
+export type ConsultationSlotStatus = "open" | "booked" | "closed";
+
+export interface ConsultationSlot {
+  id: string;
+  type_id: string;
+  starts_at: string;
+  status: ConsultationSlotStatus;
+  created_at: string;
+}
+
+export type ConsultationBookingStatus = "pending" | "confirmed" | "cancelled" | "completed";
+
+export interface ConsultationBooking {
+  id: string;
+  slot_id: string;
+  type_id: string | null;
+  user_id: string;
+  name: string;
+  email: string;
+  whatsapp: string;
+  note: string | null;
+  list_amount_cents: number;
+  discount_cents: number;
+  amount_cents: number;
+  coupon_code: string | null;
+  status: ConsultationBookingStatus;
+  admin_note: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface PaymentMethodRow {
