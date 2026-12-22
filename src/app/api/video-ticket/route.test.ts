@@ -73,6 +73,28 @@ describe("POST /api/video-ticket authorization", () => {
     expect(mocks.buildPlayback).toHaveBeenCalledWith("video-1", { lang: "ar" });
   });
 
+  it("selects the Chinese video for a zh request", async () => {
+    mocks.db = createFakeSupabase({
+      lessons: [{ id: "lesson-1", level_id: "level-1", is_free_preview: false, langs: ["ar", "en", "zh"], bunny_video_id: null }],
+      lesson_videos: [
+        { lesson_id: "lesson-1", lang: "ar", bunny_video_id: "video-ar" },
+        { lesson_id: "lesson-1", lang: "en", bunny_video_id: "video-en" },
+        { lesson_id: "lesson-1", lang: "zh", bunny_video_id: "video-zh" },
+      ],
+      courses: [{ id: "course-a", is_published: true }],
+      levels: [{ id: "level-1", course_id: "course-a", relation: "sequential", is_free: false, sort: 1 }],
+      access: [{ user_id: "student-1", course_id: null, level_id: "level-1", source: "grant" }],
+      progress: [],
+    });
+    const response = await POST(new Request("http://localhost/api/video-ticket", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lessonId: "lesson-1", lang: "zh" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.buildPlayback).toHaveBeenCalledWith("video-zh", { lang: "zh" });
+  });
+
   it("does not look up video metadata for a denied lesson", async () => {
     mocks.db = dbFor([], "level-independent");
     expect((await post()).status).toBe(403);
@@ -101,6 +123,40 @@ describe("POST /api/video-ticket authorization", () => {
     }));
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "lessonId مطلوب" });
+  });
+
+  it("returns the Drive preview URL without a Bunny ticket for a Drive lesson", async () => {
+    const driveId = "1ACnlXyZ-_abcDEFghiJKLmnopQRsTuVwX";
+    mocks.db = createFakeSupabase({
+      lessons: [{ id: "lesson-1", level_id: "level-1", is_free_preview: false, langs: ["ar"], bunny_video_id: null }],
+      lesson_videos: [{ lesson_id: "lesson-1", lang: "ar", bunny_video_id: `drive:${driveId}` }],
+      courses: [{ id: "course-a", is_published: true }],
+      levels: [{ id: "level-1", course_id: "course-a", relation: "sequential", is_free: false, sort: 1 }],
+      access: [{ user_id: "student-1", course_id: "course-a", level_id: null, source: "purchase" }],
+    });
+    const response = await post();
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = await response.json() as { embedUrl: string; expiresAt: number };
+    expect(body.embedUrl).toBe(`https://drive.google.com/file/d/${driveId}/preview`);
+    expect(typeof body.expiresAt).toBe("number");
+    expect(mocks.buildPlayback).not.toHaveBeenCalled();
+  });
+
+  it("returns a guarded media URL for an uploaded file instead of a Bunny ticket", async () => {
+    const key = "lesson-videos/lesson-1/ar-1234.mp4";
+    mocks.db = createFakeSupabase({
+      lessons: [{ id: "lesson-1", level_id: "level-1", is_free_preview: false, langs: ["ar"], bunny_video_id: null }],
+      lesson_videos: [{ lesson_id: "lesson-1", lang: "ar", bunny_video_id: `file:${key}` }],
+      courses: [{ id: "course-a", is_published: true }],
+      levels: [{ id: "level-1", course_id: "course-a", relation: "sequential", is_free: false, sort: 1 }],
+      access: [{ user_id: "student-1", course_id: "course-a", level_id: null, source: "purchase" }],
+    });
+    const response = await post();
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = await response.json() as { mediaUrl: string; kind: string; expiresAt: number };
+    expect(body.kind).toBe("file");
+    expect(body.mediaUrl).toBe(`/api/video-file/${key}`);
+    expect(mocks.buildPlayback).not.toHaveBeenCalled();
   });
 
   it("issues playback after an enrolled student completes the previous level", async () => {

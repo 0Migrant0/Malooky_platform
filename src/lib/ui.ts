@@ -32,6 +32,18 @@ export function fmtDate(d: string | null | undefined, lang: "ar" | "en" = "ar"):
   }
 }
 
+/**
+ * معرّفات الصفحات الديناميكية تصل من الموجّه مشفَّرة بعنوان URL (مثل %D8%AA)،
+ * بخلاف مسارات الـ API التي تصل مفكوكة. نفكّها قبل البحث في القاعدة.
+ */
+export function decodeSlug(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export function slugify(s: string): string {
   return s
     .trim()

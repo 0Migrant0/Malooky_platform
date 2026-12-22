@@ -54,6 +54,8 @@ const created = {
   students: new Set(), // auth uids created via the createUser action
   studentEmails: new Set(),
   consultEmails: new Set(),
+  consultTypes: new Set(),
+  consultBookings: new Set(),
 };
 
 function track(kind, value) {
@@ -258,6 +260,14 @@ async function teardown() {
     if (!(await del("manual_orders", "manual_orders", orQuery))) failed.push("manual_orders");
   }
 
+  if (created.consultBookings.size) {
+    if (!(await del("consultation_bookings", "consultation_bookings", "id=in.(" + ids(created.consultBookings) + ")"))) failed.push("consultation_bookings");
+  }
+  if (created.consultTypes.size) {
+    const typeFilter = "in.(" + ids(created.consultTypes) + ")";
+    if (!(await del("consultation_slots", "consultation_slots", "type_id=" + typeFilter))) failed.push("consultation_slots");
+    if (!(await del("consultation_types", "consultation_types", "id=" + typeFilter))) failed.push("consultation_types");
+  }
   if (created.consultEmails.size) {
     if (!(await del("consult_requests", "consult_requests", "email=in.(" + ids(created.consultEmails) + ")"))) failed.push("consult_requests");
   }

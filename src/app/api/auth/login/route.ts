@@ -30,7 +30,7 @@ async function postLogin(req: Request) {
     if (error.status === 400 || error.status === 401) return apiErrorResponse(401, "بيانات الدخول غير صحيحة", "login");
     return failedApiOperation("/api/auth/login", error, "login");
   }
-  if (!data.session) {
+  if (!data.session || !data.user) {
     return apiErrorResponse(401, "بيانات الدخول غير صحيحة", "login");
   }
 

@@ -4,26 +4,26 @@ import type { Lesson, Level } from "./types";
 
 const levels: Level[] = [
   {
-    id: "level-1", course_id: "course-a", title_ar: "One", title_en: null,
-    description_ar: null, description_en: null, sort: 1, relation: "sequential",
+    id: "level-1", course_id: "course-a", title_ar: "One", title_en: null, title_zh: null,
+    description_ar: null, description_en: null, description_zh: null, sort: 1, relation: "sequential",
     price_cents: null, is_free: false,
   },
   {
-    id: "level-2", course_id: "course-a", title_ar: "Two", title_en: null,
-    description_ar: null, description_en: null, sort: 2, relation: "sequential",
+    id: "level-2", course_id: "course-a", title_ar: "Two", title_en: null, title_zh: null,
+    description_ar: null, description_en: null, description_zh: null, sort: 2, relation: "sequential",
     price_cents: null, is_free: false,
   },
   {
-    id: "level-independent", course_id: "course-b", title_ar: "Independent", title_en: null,
-    description_ar: null, description_en: null, sort: 1, relation: "unrelated",
+    id: "level-independent", course_id: "course-b", title_ar: "Independent", title_en: null, title_zh: null,
+    description_ar: null, description_en: null, description_zh: null, sort: 1, relation: "unrelated",
     price_cents: null, is_free: false,
   },
 ];
 
 const lessons: Lesson[] = [
-  { id: "lesson-1", level_id: "level-1", subsection: "exercises", title_ar: "One", title_en: null, kind: "video", sort: 1, duration_seconds: null, bunny_video_id: null, drive_url: null, body_ar: null, body_en: null, is_free_preview: false, langs: ["ar"] },
-  { id: "lesson-2", level_id: "level-2", subsection: "exercises", title_ar: "Two", title_en: null, kind: "video", sort: 1, duration_seconds: null, bunny_video_id: null, drive_url: null, body_ar: null, body_en: null, is_free_preview: false, langs: ["ar"] },
-  { id: "preview", level_id: "level-independent", subsection: "exercises", title_ar: "Preview", title_en: null, kind: "video", sort: 1, duration_seconds: null, bunny_video_id: null, drive_url: null, body_ar: null, body_en: null, is_free_preview: true, langs: ["ar"] },
+  { id: "lesson-1", level_id: "level-1", subsection: "exercises", title_ar: "One", title_en: null, title_zh: null, kind: "video", sort: 1, duration_seconds: null, bunny_video_id: null, drive_url: null, body_ar: null, body_en: null, body_zh: null, is_free_preview: false, langs: ["ar"] },
+  { id: "lesson-2", level_id: "level-2", subsection: "exercises", title_ar: "Two", title_en: null, title_zh: null, kind: "video", sort: 1, duration_seconds: null, bunny_video_id: null, drive_url: null, body_ar: null, body_en: null, body_zh: null, is_free_preview: false, langs: ["ar"] },
+  { id: "preview", level_id: "level-independent", subsection: "exercises", title_ar: "Preview", title_en: null, title_zh: null, kind: "video", sort: 1, duration_seconds: null, bunny_video_id: null, drive_url: null, body_ar: null, body_en: null, body_zh: null, is_free_preview: true, langs: ["ar"] },
 ];
 
 describe("level and lesson access", () => {

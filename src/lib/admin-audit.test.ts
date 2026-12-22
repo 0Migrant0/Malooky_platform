@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbClient } from "@/lib/d1/client";
 import { createFakeSupabase } from "@/test/fake-supabase";
 import { captureAdminAuditContext } from "./admin-audit";
 
-const asClient = (db: unknown) => db as SupabaseClient;
+const asClient = (db: unknown) => db as unknown as DbClient;
 
 describe("captureAdminAuditContext", () => {
   it("degrades the before snapshot instead of failing the admin action", async () => {

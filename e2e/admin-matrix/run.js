@@ -31,10 +31,13 @@ const COVERED_ACTIONS = [
   "upsertCourse", "setCoursePublished", "deleteCourse",
   "upsertLevel", "deleteLevel", "upsertLesson", "deleteLesson", "attachVideo",
   "approveOrder", "rejectOrder",
-  "upsertPackage", "deletePackage", "upsertCoupon", "deleteCoupon",
+  "upsertPackage", "deletePackage", "upsertCoupon", "setCouponStatus", "deleteCoupon",
   "togglePaymentMethod", "savePaymentInstructions",
   "upsertTestimonial", "deleteTestimonial", "upsertTopStudent", "deleteTopStudent",
   "upsertWork", "deleteWork", "upsertFaq", "deleteFaq",
+  "detachVideo", "moveContent",
+  "upsertConsultationType", "deleteConsultationType", "createConsultationSlots",
+  "deleteConsultationSlot", "setConsultationSlotStatus", "setBookingStatus",
   "setConsultStatus", "setVip",
 ];
 

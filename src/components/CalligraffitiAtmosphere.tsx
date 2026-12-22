@@ -1,8 +1,8 @@
 const floatingGlyphs = [
-  { char: "م", left: "8%", top: "18vh", tone: "warm" },
-  { char: "ع", left: "88%", top: "36vh", tone: "cool" },
-  { char: "ن", left: "15%", top: "60vh", tone: "warm" },
-  { char: "ل", left: "81%", top: "78vh", tone: "cool" },
+  { char: "م", left: "8%", top: "18vh" },
+  { char: "ع", left: "88%", top: "36vh" },
+  { char: "ن", left: "15%", top: "60vh" },
+  { char: "ل", left: "81%", top: "78vh" },
 ];
 
 const strokes = [
@@ -18,20 +18,20 @@ export default function CalligraffitiAtmosphere() {
       <svg className="ambient-calligraphy" viewBox="0 0 540 420" preserveAspectRatio="none">
         <defs>
           <linearGradient id="ambient-ink" x1="0" y1="0" x2="1" y2="1">
-            <stop stopColor="#8B8585" />
-            <stop offset=".48" stopColor="#514C4C" />
-            <stop offset="1" stopColor="#A7A1A1" />
+            <stop stopColor="#625D5B" />
+            <stop offset=".5" stopColor="#111111" />
+            <stop offset="1" stopColor="#88817E" />
           </linearGradient>
         </defs>
         {strokes.map((stroke) => <path key={stroke.cls} d={stroke.d} className={stroke.cls} />)}
-        <circle className="ambient-dot ambient-dot-one" cx="105" cy="150" r="3" />
-        <circle className="ambient-dot ambient-dot-two" cx="438" cy="83" r="2.2" />
-        <circle className="ambient-dot ambient-dot-three" cx="362" cy="348" r="2.6" />
+        <circle className="ambient-dot" cx="105" cy="150" r="2" />
+        <circle className="ambient-dot" cx="438" cy="83" r="1.6" />
+        <circle className="ambient-dot" cx="362" cy="348" r="1.8" />
       </svg>
       {floatingGlyphs.map((glyph) => (
         <span
           key={glyph.char}
-          className={`ambient-floating-glyph ambient-floating-glyph-${glyph.tone}`}
+          className="ambient-floating-glyph"
           style={{ left: glyph.left, top: glyph.top }}
         >
           {glyph.char}

@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { t as tFn, translate, pageMetadata, dirFor, type Dict, type Lang } from "@/lib/i18n";
+import { t as tFn, translate, dirFor, type Dict, type Lang } from "@/lib/i18n";
+import { localizedPath, stripLangPrefix } from "@/lib/locale-path";
 
 type LanguageContextValue = {
   lang: Lang;
@@ -12,28 +13,6 @@ type LanguageContextValue = {
   setLanguage: (lang: Lang) => void;
 };
 
-function updateMeta(attribute: "name" | "property", key: string, content: string) {
-  let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
-  if (!element) {
-    element = document.createElement("meta");
-    element.setAttribute(attribute, key);
-    document.head.appendChild(element);
-  }
-  element.content = content;
-}
-
-function applyLanguageToDocument(lang: Lang, pathname: string) {
-  const metadata = pageMetadata(lang, pathname);
-  document.documentElement.lang = lang;
-  document.documentElement.dir = dirFor(lang);
-  document.documentElement.dataset.lang = lang;
-  document.title = metadata.title;
-  updateMeta("name", "description", metadata.description);
-  updateMeta("property", "og:title", metadata.title);
-  updateMeta("property", "og:description", metadata.description);
-  updateMeta("property", "og:locale", metadata.locale);
-}
-
 const LangCtx = createContext<LanguageContextValue>({
   lang: "ar",
   t: tFn("ar"),
@@ -42,30 +21,22 @@ const LangCtx = createContext<LanguageContextValue>({
   setLanguage: () => {},
 });
 
-export function LangProvider({ children }: { children: React.ReactNode }) {
+export function LangProvider({ children, initialLang = "ar" }: { children: React.ReactNode; initialLang?: Lang }) {
   const pathname = usePathname() || "/";
-  const [lang, setLang] = useState<Lang>("ar");
+  const lang = initialLang;
 
   const setLanguage = useCallback((next: Lang) => {
     localStorage.setItem("malooky.lang", next);
-    applyLanguageToDocument(next, pathname);
-    setLang(next);
+    if (typeof window === "undefined") return;
+    const target = localizedPath(next, stripLangPrefix(pathname)) + window.location.search + window.location.hash;
+    window.location.assign(target);
   }, [pathname]);
 
   useEffect(() => {
-    const stored = localStorage.getItem("malooky.lang");
-    setLang(stored === "en" || stored === "zh" ? stored : "ar");
-  }, []);
-
-  useEffect(() => {
-    const expectedTitle = pageMetadata(lang, pathname).title;
-    applyLanguageToDocument(lang, pathname);
-    const observer = new MutationObserver(() => {
-      if (document.title !== expectedTitle) document.title = expectedTitle;
-    });
-    observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
-    return () => observer.disconnect();
-  }, [lang, pathname]);
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dirFor(lang);
+    document.documentElement.dataset.lang = lang;
+  }, [lang]);
 
   const value = useMemo<LanguageContextValue>(
     () => ({ lang, t: tFn(lang), dir: dirFor(lang), tr: (source) => translate(lang, source), setLanguage }),

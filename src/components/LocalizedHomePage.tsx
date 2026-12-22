@@ -2,12 +2,14 @@
 
 import { useLang } from "@/components/LangProvider";
 import HomeHero from "@/components/HomeHero";
+import EditorialHome from "@/components/home/EditorialHome";
+import EditorialScene from "@/components/home/EditorialScene";
 import LocalizedHomeContent from "@/components/LocalizedHomeContent";
 import type { Course, Faq, StudentWork, Testimonial, TopStudent } from "@/lib/types";
 
 export interface HomeData {
   courses: Course[];
-  levels: { id: string; course_id: string }[];
+  levels: { id: string; course_id: string; title_ar?: string | null; title_en?: string | null; sort?: number }[];
   testimonials: Testimonial[];
   works: StudentWork[];
   faqs: Faq[];
@@ -21,8 +23,10 @@ export default function LocalizedHomePage({ data }: { data: HomeData | null }) {
   }
   const published = data.courses.filter((course) => course.kind === "main");
   return (
-    <div>
-      <HomeHero singleCourse={published.length === 1} courseSlug={published[0]?.slug} />
+    <EditorialHome>
+      <EditorialScene tone="ivory" className="ed-scene--hero">
+        <HomeHero singleCourse={published.length === 1} courseSlug={published[0]?.slug} />
+      </EditorialScene>
       <LocalizedHomeContent
         courses={data.courses}
         levels={data.levels}
@@ -31,6 +35,6 @@ export default function LocalizedHomePage({ data }: { data: HomeData | null }) {
         faqs={data.faqs}
         topStudents={data.topStudents}
       />
-    </div>
+    </EditorialHome>
   );
 }

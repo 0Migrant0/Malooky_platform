@@ -27,6 +27,10 @@ export function classifyApiErrorStatus(status: number): ApiErrorClassification {
 /** رسالة عامة آمنة عند غياب إعدادات Supabase على الخادم (مطابقة لنسخة صفحات الفشل). */
 const CONFIGURATION_ERROR_MESSAGE = "الخدمة غير مهيأة حالياً، حاول مرة أخرى لاحقاً.";
 
+/** قاعدة البيانات غير قابلة للوصول (متوقفة أو الشبكة مقطوعة) — 503 لا 500. */
+const SERVICE_UNAVAILABLE_MESSAGE =
+  "قاعدة البيانات غير متاحة الآن — الخدمة قيد الاستعادة. حاول مرة أخرى بعد قليل.";
+
 /* رسائل واضحة (4xx) لأخطاء قيود القاعدة بدل رسالة عامة 500 — قراءة منفصلة عن نص الخطأ. */
 const DUPLICATE_VALUE_MESSAGE = "قيمة مكررة — هذا الرابط أو المعرّف مستخدم مسبقاً. اختر قيمة أخرى.";
 const MISSING_RELATED_RECORD_MESSAGE = "أحد السجلات المرتبطة غير موجود. حدّث الصفحة ثم أعد المحاولة.";
@@ -48,8 +52,14 @@ const SAFE_API_MESSAGES = new Set([
   "إعدادات Bunny غير مكتملة — أضف مفاتيح البيئة (BUNNY_LIBRARY_ID, BUNNY_STREAM_KEY, BUNNY_TOKEN_AUTH_KEY)",
   "الدفع غير متاح حالياً، حاول مرة أخرى لاحقاً.",
   "تعذّر حفظ التقدم، حاول مرة أخرى.",
+  "كود الخصم غير صالح", "هذا الكود متوقف", "هذا الكود موقوف مؤقتاً", "هذا الكود لم يبدأ بعد",
+  "انتهت صلاحية هذا الكود", "انتهى عدد استخدامات هذا الكود", "كود الخصم مستخدم لهذا الطلب",
+  "الموعد غير موجود", "الموعد غير متاح", "الموعد لم يعد متاحاً", "الاستشارة غير متاحة",
+  "بيانات الاستشارة غير صالحة", "لا يمكن حذف موعد محجوز", "الموعد محجوز", "الحجز غير موجود",
+  "الحجز ملغى", "الطلب غير معلّق",   "الفيديو مرفوع مسبقاً لهذه اللغة", "غير موجود", "العنصر غير موجود",
+  "صيغة غير مدعومة", "حجم الفيديو كبير (الحد 100MB)",
   "بيانات التسجيل غير صالحة", "تعذّر إنشاء الحساب. تحقق من البيانات وحاول مجدداً.",
-  CONFIGURATION_ERROR_MESSAGE,
+  CONFIGURATION_ERROR_MESSAGE, SERVICE_UNAVAILABLE_MESSAGE,
   DUPLICATE_VALUE_MESSAGE, MISSING_RELATED_RECORD_MESSAGE, MISSING_REQUIRED_FIELD_MESSAGE,
   INVALID_FIELD_VALUE_MESSAGE, EMAIL_ALREADY_TAKEN_MESSAGE,
 ]);
@@ -124,12 +134,45 @@ function constraintErrorResponse(
   return apiErrorResponse(mapping.status, mapping.message, context);
 }
 
+/**
+ * هل فشل الاتصال بـ Supabase نفسه (مشروع متوقف أو DNS/شبكة) بدل خطأ منطقي؟
+ * الأشكال: `AuthRetryableFetchError` من GoTrue (رمز 0 محلياً، 530 على Cloudflare)،
+ * وكائن PostgREST نصّه «fetch failed»، وخسارة الشبكة الخام في workerd.
+ */
+const UNREACHABLE_PATTERNS =
+  /fetch failed|failed to fetch|network error|network connection lost|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|getaddrinfo|no such host|socket hang up|internal error; reference =/i;
+
+function collectErrorTexts(error: unknown, depth = 0): string[] {
+  if (typeof error === "string") return [error];
+  if (!error || typeof error !== "object" || depth > 3) return [];
+  const { message, cause } = error as { message?: unknown; cause?: unknown };
+  const texts = typeof message === "string" ? [message] : [];
+  return texts.concat(collectErrorTexts(cause, depth + 1));
+}
+
+export function isSupabaseUnreachable(error: unknown): boolean {
+  if (typeof error === "string") return UNREACHABLE_PATTERNS.test(error);
+  if (!error || typeof error !== "object") return false;
+  const { name, status } = error as { name?: unknown; status?: unknown };
+  // GoTrue يعطي AuthRetryableFetchError عند فشل الشبكة — برمز 0 محلياً وبرمز 530 على Cloudflare.
+  if (name === "AuthRetryableFetchError") return true;
+  // رمز 0 = لا استجابة HTTP أصلاً.
+  if (status === 0) return true;
+  // في workerd يفشل fetch برسالة "internal error; reference = ..." بلا تفاصيل شبكة.
+  return collectErrorTexts(error).some((text) => UNREACHABLE_PATTERNS.test(text));
+}
+
 /** Handles unexpected route failures using a sanitized message and route-only log. */
 export function unexpectedApiError(route: string, error: unknown, context?: ApiErrorContext): NextResponse<{ error: string }> {
   // SupabaseConfigurationError يُتعرف عليه عبر اسمه (استيراد الصنف نفسه يخلق دورة في الاختبارات المزوّقة).
   if (error instanceof Error && error.name === "SupabaseConfigurationError") {
     logApiError(route, error, 503);
     return apiErrorResponse(503, CONFIGURATION_ERROR_MESSAGE, context);
+  }
+  // قاعدة بيانات متوقفة أو شبكة مقطوعة = خدمة غير متاحة، لا عطل داخلي.
+  if (isSupabaseUnreachable(error)) {
+    logApiError(route, error, 503);
+    return apiErrorResponse(503, SERVICE_UNAVAILABLE_MESSAGE, context);
   }
   const constraint = constraintErrorResponse(route, error, context);
   if (constraint) return constraint;

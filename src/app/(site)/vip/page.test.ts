@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({
 import VipPage from "./page";
 
 describe("legacy VIP route", () => {
-  it("redirects to private-lesson contact instead of rendering an offer", () => {
-    expect(() => VipPage()).toThrow("redirect:/consult");
+  it("redirects to private-lesson contact instead of rendering an offer", async () => {
+    await expect(VipPage()).rejects.toThrow("redirect:/consult");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBunnyVideoId } from "./video";
+import { decodeVideoRef, driveEmbedUrl, encodeVideoRef, parseBunnyVideoId, parseDriveFileId, parseVideoSource } from "./video";
 
 describe("parseBunnyVideoId", () => {
   it("passes a raw id through untouched", () => {
@@ -27,7 +27,7 @@ describe("parseBunnyVideoId", () => {
     expect(parseBunnyVideoId("https://example.com/watch?guid=vid-44")).toBe("vid-44");
   });
 
-  it("rejects inputs without a recognizable id", () => {
+  it("rejects inputs without a recognizable id (bunny only)", () => {
     expect(parseBunnyVideoId("")).toBeNull();
     expect(parseBunnyVideoId("   ")).toBeNull();
     expect(parseBunnyVideoId(null)).toBeNull();
@@ -35,5 +35,54 @@ describe("parseBunnyVideoId", () => {
     expect(parseBunnyVideoId("https://example.com/page/about")).toBeNull();
     expect(parseBunnyVideoId("https://example.com/videos/short")).toBeNull(); // shorter than 6 chars
     expect(parseBunnyVideoId("not a url nor an id!")).toBeNull();
+  });
+
+  it("reads Google Drive links as Drive, not Bunny", () => {
+    const id = "1ACnlXyZ-_abcDEFghiJKLmnopQRsTuVwX";
+    expect(parseBunnyVideoId(`https://drive.google.com/file/d/${id}/view?usp=sharing`)).toBeNull();
+    expect(parseDriveFileId(`https://drive.google.com/file/d/${id}/view?usp=sharing`)).toBe(id);
+    expect(parseDriveFileId(`https://drive.google.com/file/d/${id}/preview`)).toBe(id);
+    expect(parseDriveFileId(`https://drive.google.com/open?id=${id}`)).toBe(id);
+    expect(parseDriveFileId(`https://drive.google.com/uc?id=${id}&export=download`)).toBe(id);
+    expect(parseDriveFileId(`https://www.drive.google.com/file/d/${id}`)).toBe(id);
+    expect(parseDriveFileId(`https://docs.google.com/document/d/${id}/edit`)).toBe(id);
+  });
+
+  it("ignores Drive-like links on other hosts", () => {
+    expect(parseDriveFileId("https://example.com/file/d/1ACnlXyZ-_abcDEFghiJKLmnopQRsTuVwX/view")).toBeNull();
+    expect(parseDriveFileId("https://drive.google.com/file/d/short/view")).toBeNull();
+  });
+});
+
+describe("parseVideoSource", () => {
+  it("recognizes Drive links and Bunny references", () => {
+    const id = "1ACnlXyZ-_abcDEFghiJKLmnopQRsTuVwX";
+    expect(parseVideoSource(`https://drive.google.com/file/d/${id}/view`)).toEqual({ provider: "drive", id });
+    expect(parseVideoSource("abc-123-XYZ_456")).toEqual({ provider: "bunny", id: "abc-123-XYZ_456" });
+    expect(parseVideoSource(`https://iframe.mediadelivery.net/embed/123/${id}`)).toEqual({ provider: "bunny", id });
+    expect(parseVideoSource("https://drive.google.com/file/d/short/view")).toBeNull();
+    expect(parseVideoSource("not a url nor an id!")).toBeNull();
+  });
+});
+
+describe("decodeVideoRef", () => {
+  it("round-trips both providers", () => {
+    const id = "1ACnlXyZ-_abcDEFghiJKLmnopQRsTuVwX";
+    expect(decodeVideoRef(encodeVideoRef({ provider: "drive", id }))).toEqual({ provider: "drive", id });
+    expect(decodeVideoRef(encodeVideoRef({ provider: "bunny", id: "vid-001" }))).toEqual({ provider: "bunny", id: "vid-001" });
+    expect(decodeVideoRef("legacy-bunny-id")).toEqual({ provider: "bunny", id: "legacy-bunny-id" });
+    expect(decodeVideoRef("drive:short")).toBeNull();
+    expect(decodeVideoRef(null)).toBeNull();
+  });
+
+  it("round-trips an uploaded file reference", () => {
+    const id = "lesson-videos/lesson-1/ar-1234.mp4";
+    expect(parseVideoSource(`file:${id}`)).toEqual({ provider: "file", id });
+    expect(decodeVideoRef(encodeVideoRef({ provider: "file", id }))).toEqual({ provider: "file", id });
+    expect(decodeVideoRef("file:../secret.mp4")).toBeNull();
+  });
+
+  it("builds a Drive preview embed URL", () => {
+    expect(driveEmbedUrl("1ACnlXyZ-_abcDEFghiJKLmnopQRsTuVwX")).toBe("https://drive.google.com/file/d/1ACnlXyZ-_abcDEFghiJKLmnopQRsTuVwX/preview");
   });
 });

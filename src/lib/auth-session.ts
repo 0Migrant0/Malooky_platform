@@ -1,8 +1,7 @@
-import type { Session } from "@supabase/supabase-js";
 import type { NextResponse } from "next/server";
 import { resolveUserSession, type ResolvedSession } from "@/lib/supabase";
 
-export function setAuthSessionCookies(response: NextResponse, session: Pick<Session, "access_token" | "refresh_token">): void {
+export function setAuthSessionCookies(response: NextResponse, session: { access_token: string; refresh_token?: string }): void {
   const options = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

@@ -1,0 +1,31 @@
+// Local development bindings only (D1 + R2).
+// Do not add `main` or `assets` that point at build output: wrangler/workerd would load and
+// lock freebuff-sites-build and .open-next on Windows, which makes the Sites production build fail.
+// The Sites production config is freebuff.wrangler.jsonc (generated at publish time).
+{
+  "name": "freebuff-next-local",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public",
+    "enable_ctx_exports"
+  ],
+  "vars": {},
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "freebuff-next-db-local",
+      "database_id": "00000000-0000-0000-0000-000000000001"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "freebuff-next-cache-local"
+    },
+    {
+      "binding": "FILES",
+      "bucket_name": "freebuff-next-files-local"
+    }
+  ]
+}
