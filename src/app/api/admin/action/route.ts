@@ -4,6 +4,7 @@ import { slugify } from "@/lib/ui";
 import { captureAdminAuditContext, writeAdminAuditLog } from "@/lib/admin-audit";
 import { withSession } from "@/lib/auth-session";
 import { apiErrorResponse, apiRoute, failedApiOperation, logApiError, unexpectedApiError } from "@/lib/api-error";
+import { decodeVideoRef, encodeVideoRef } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
 
@@ -110,8 +111,10 @@ async function postAdminAction(req: Request, session: ResolvedSession) {
           slug: p.slug || slugify(String(p.title_ar || "course")),
           title_ar: String(p.title_ar || "بدون عنوان"),
           title_en: p.title_en || null,
+          title_zh: p.title_zh || null,
           subtitle_ar: p.subtitle_ar || null,
           subtitle_en: p.subtitle_en || null,
+          subtitle_zh: p.subtitle_zh || null,
           kind: ["main", "vip", "consult"].includes(p.kind) ? p.kind : "main",
           sort: Number(p.sort || 0),
           cover_url: p.cover_url || null,
@@ -143,7 +146,7 @@ async function postAdminAction(req: Request, session: ResolvedSession) {
           const { data: courseLevels, error: levelError } = await db.from("levels").select("id").eq("course_id", p.id);
           if (levelError) return failedApiOperation("/api/admin/action", levelError);
           if (!courseLevels?.length) return apiErrorResponse(400, "أضف مستوى واحداً على الأقل قبل نشر الكورس");
-          const { count: lessonCount, error: lessonError } = await db.from("lessons").select("id", { count: "exact", head: true }).in("level_id", courseLevels.map((level) => level.id));
+          const { count: lessonCount, error: lessonError } = await db.from("lessons").select("id", { count: "exact", head: true }).in("level_id", courseLevels.map((level: { id: string }) => level.id));
           if (lessonError) return failedApiOperation("/api/admin/action", lessonError);
           if (!lessonCount) return apiErrorResponse(400, "أضف درساً واحداً على الأقل قبل نشر الكورس");
         }
@@ -160,8 +163,10 @@ async function postAdminAction(req: Request, session: ResolvedSession) {
           course_id: p.courseId,
           title_ar: String(p.title_ar || "مستوى"),
           title_en: p.title_en || null,
+          title_zh: p.title_zh || null,
           description_ar: p.description_ar || null,
           description_en: p.description_en || null,
+          description_zh: p.description_zh || null,
           sort: Number(p.sort || 0),
           relation: p.relation === "unrelated" ? "unrelated" : "sequential",
           price_cents: p.price_cents == null || p.price_cents === "" ? null : Math.round(Number(p.price_cents)),
@@ -183,11 +188,13 @@ async function postAdminAction(req: Request, session: ResolvedSession) {
           subsection: ["exercises", "writing", "mistakes", "feedback", "faq"].includes(p.subsection) ? p.subsection : "exercises",
           title_ar: String(p.title_ar || "درس"),
           title_en: p.title_en || null,
+          title_zh: p.title_zh || null,
           kind: ["video", "drive", "text"].includes(p.kind) ? p.kind : "video",
           sort: Number(p.sort || 0),
           drive_url: p.drive_url || null,
           body_ar: p.body_ar || null,
           body_en: p.body_en || null,
+          body_zh: p.body_zh || null,
           is_free_preview: Boolean(p.is_free_preview),
           langs: Array.isArray(p.langs) ? p.langs : null,
         };
@@ -466,12 +473,13 @@ async function postAdminAction(req: Request, session: ResolvedSession) {
 
       /* ---------- رفع الفيديو (دبلجة لكل لغة) ---------- */
       case "attachVideo": {
-        // يربط bunny_video_id بدرس + لغة (كل لغة فيديو منفصل).
+        // يربط مرجع الفيديو (Bunny أو Google Drive) بدرس + لغة (كل لغة فيديو منفصل).
         // Same language twice is refused unless the admin explicitly replaces it.
         const lessonId = String(p.lessonId || "");
-        const lang = p.lang === "en" ? "en" : "ar";
-        const bunnyVideoId = String(p.bunnyVideoId || "").trim();
-        if (!lessonId || !bunnyVideoId) return apiErrorResponse(400, "بيانات غير صالحة");
+        const lang = p.lang === "en" ? "en" : p.lang === "zh" ? "zh" : "ar";
+        const source = decodeVideoRef(p.videoRef || p.bunnyVideoId);
+        if (!lessonId || !source) return apiErrorResponse(400, "بيانات غير صالحة");
+        const bunnyVideoId = encodeVideoRef(source);
         const { data: lessonRow, error: lessonError } = await db.from("lessons").select("id").eq("id", lessonId).maybeSingle();
         if (lessonError) return failedApiOperation("/api/admin/action", lessonError);
         if (!lessonRow) return apiErrorResponse(404, "الدرس غير موجود");
@@ -494,7 +502,7 @@ async function postAdminAction(req: Request, session: ResolvedSession) {
       }
       case "detachVideo": {
         const lessonId = String(p.lessonId || "");
-        const lang = p.lang === "en" ? "en" : "ar";
+        const lang = p.lang === "en" ? "en" : p.lang === "zh" ? "zh" : "ar";
         if (!lessonId) return apiErrorResponse(400, "بيانات غير صالحة");
         const { error } = await db.from("lesson_videos").delete().eq("lesson_id", lessonId).eq("lang", lang);
         if (error) return failedApiOperation("/api/admin/action", error);
@@ -554,7 +562,7 @@ async function postAdminAction(req: Request, session: ResolvedSession) {
       case "deleteConsultationType": {
         const { data: typeSlots, error: typeSlotError } = await db.from("consultation_slots").select("id").eq("type_id", p.id);
         if (typeSlotError) return failedApiOperation("/api/admin/action", typeSlotError);
-        const slotIds = (typeSlots || []).map((slot) => (slot as Record<string, string>).id);
+        const slotIds = (typeSlots || []).map((slot: Record<string, string>) => slot.id);
         if (slotIds.length) {
           const { count, error: bookingCountError } = await db.from("consultation_bookings").select("id", { count: "exact", head: true }).in("slot_id", slotIds);
           if (bookingCountError) return failedApiOperation("/api/admin/action", bookingCountError);

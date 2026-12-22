@@ -4,6 +4,7 @@ import { rateLimit, clientIp } from "@/lib/ratelimit";
 import { apiErrorResponse, apiRoute, failedApiOperation } from "@/lib/api-error";
 import { couponQuote, couponRefusal, couponReasonMessage } from "@/lib/coupons";
 import { slotAvailability, formatSlotDateTime } from "@/lib/consultations";
+import { expirePendingBookings } from "@/lib/booking-expiry";
 import { sendBookingNotification } from "@/lib/email";
 import type { ConsultationSlot, ConsultationType, Coupon } from "@/lib/types";
 
@@ -47,6 +48,8 @@ async function postConsult(req: Request) {
   }
 
   const db = supabaseAdmin();
+  // Free slots held by a pending booking older than 3 hours before checking this one.
+  await expirePendingBookings(db);
 
   const { data: slotRow, error: slotError } = await db.from("consultation_slots").select("*").eq("id", slotId).maybeSingle();
   if (slotError) return failedApiOperation("/api/consult", slotError, "booking");

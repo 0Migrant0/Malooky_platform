@@ -1,15 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => {
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
-  return {
-    cookieValues: new Map<string, string>(),
-    getUser: vi.fn(),
-    refreshSession: vi.fn(),
-    role: "admin",
-  };
-});
+const mocks = vi.hoisted(() => ({
+  cookieValues: new Map<string, string>(),
+  getUser: vi.fn(),
+  refreshSession: vi.fn(),
+  role: "admin",
+}));
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -19,11 +15,41 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-vi.mock("@supabase/supabase-js", () => ({
-  createClient: () => ({
-    auth: { getUser: mocks.getUser, refreshSession: mocks.refreshSession },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: mocks.role }, error: null }) }) }) }),
+vi.mock("@/lib/d1/env", () => ({
+  DbConfigurationError: class DbConfigurationError extends Error {
+    constructor() {
+      super("D1 binding is not available");
+      this.name = "SupabaseConfigurationError";
+    }
+  },
+  getDb: async () => ({}),
+  getBindings: async () => ({}),
+}));
+
+vi.mock("@/lib/d1/client", () => ({
+  createQuery: () => ({
+    select: () => ({
+      eq: () => ({
+        maybeSingle: async () => ({ data: { role: mocks.role }, error: null }),
+      }),
+    }),
   }),
+  runRpc: async () => ({ data: null, error: null }),
+}));
+
+vi.mock("@/lib/d1/storage", () => ({
+  storage: { from: () => ({}) },
+}));
+
+vi.mock("@/lib/d1/auth", () => ({
+  auth: {
+    getUser: mocks.getUser,
+    refreshSession: mocks.refreshSession,
+    signUp: vi.fn(),
+    signInWithPassword: vi.fn(),
+    admin: { createUser: vi.fn() },
+  },
+  bootstrapAdmin: async () => undefined,
 }));
 
 import { getUserFromCookies, resolveUserSession, supabaseAdmin, supabaseAdminAuth } from "./supabase";
@@ -111,12 +137,13 @@ describe("resolveUserSession", () => {
   });
 });
 
-describe("client separation", () => {
-  it("keeps the data client and the auth client as distinct cached instances", () => {
-    // A session stored on the data client switches REST calls to the user token,
-    // which makes admin writes fail with row-level security errors.
-    expect(supabaseAdmin()).not.toBe(supabaseAdminAuth());
-    expect(supabaseAdmin()).toBe(supabaseAdmin());
-    expect(supabaseAdminAuth()).toBe(supabaseAdminAuth());
+describe("client surface", () => {
+  it("exposes the data, auth and storage APIs on both server clients", () => {
+    for (const client of [supabaseAdmin(), supabaseAdminAuth()]) {
+      expect(typeof client.from).toBe("function");
+      expect(typeof client.rpc).toBe("function");
+      expect(typeof client.auth.signInWithPassword).toBe("function");
+      expect(typeof client.storage.from).toBe("function");
+    }
   });
 });

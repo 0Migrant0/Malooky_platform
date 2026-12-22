@@ -3,19 +3,24 @@ import { lessonContentState, lessonsMissingLang, nextSort } from "./content-tree
 import type { Lesson } from "./types";
 
 const lesson = (id: string, level_id: string, sort: number, patch: Partial<Lesson> = {}): Lesson => ({
-  id, level_id, subsection: "exercises", title_ar: id, title_en: null, kind: "video",
-  sort, duration_seconds: null, bunny_video_id: null, drive_url: null, body_ar: null, body_en: null,
+  id, level_id, subsection: "exercises", title_ar: id, title_en: null, title_zh: null, kind: "video",
+  sort, duration_seconds: null, bunny_video_id: null, drive_url: null, body_ar: null, body_en: null, body_zh: null,
   is_free_preview: false, langs: null, ...patch,
 });
 
 describe("lessonContentState", () => {
   it("treats a video lesson with no upload as upcoming", () => {
-    expect(lessonContentState({ kind: "video" }, [])).toEqual({ upcoming: true, hasAr: false, hasEn: false });
+    expect(lessonContentState({ kind: "video" }, [])).toEqual({ upcoming: true, hasAr: false, hasEn: false, hasZh: false });
   });
 
   it("publishes a lesson once either language video exists", () => {
     expect(lessonContentState({ kind: "video" }, [{ lesson_id: "l1", lang: "en" }]))
-      .toEqual({ upcoming: false, hasAr: false, hasEn: true });
+      .toEqual({ upcoming: false, hasAr: false, hasEn: true, hasZh: false });
+  });
+
+  it("publishes a lesson once a Chinese video exists", () => {
+    expect(lessonContentState({ kind: "video" }, [{ lesson_id: "l1", lang: "zh" }]))
+      .toEqual({ upcoming: false, hasAr: false, hasEn: false, hasZh: true });
   });
 
   it("keeps text and drive lessons available without a video", () => {

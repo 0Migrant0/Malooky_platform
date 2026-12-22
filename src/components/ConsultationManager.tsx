@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/components/LangProvider";
+import LocalizedLink from "@/components/LocalizedLink";
 import { localizedField, localizeApiError } from "@/lib/i18n";
 import { readApiResponse } from "@/lib/client-api";
 import { durationLabel, formatSlotDateTime } from "@/lib/consultations";
@@ -74,11 +75,11 @@ export default function ConsultationManager({ data }: { data: Row }) {
   }
 
   return (
-    <div className="container" style={{ padding: "28px 20px 70px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
+    <div className="container dash-ui" style={{ padding: "28px 20px 70px" }}>
+      <div className="admin-page-head" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <h1 className="section-title" style={{ margin: 0 }}>{tr("الاستشارات")}</h1>
         <span style={{ flex: 1 }} />
-        <a className="btn btn-outline btn-sm" href="/dash">← {tr("لوحة التحكم")}</a>
+        <LocalizedLink className="btn btn-outline btn-sm" href="/dash">← {tr("لوحة التحكم")}</LocalizedLink>
       </div>
       {toast && <div role="status" className="card pad" style={{ marginBottom: 14 }}>{toast}</div>}
 
@@ -101,14 +102,20 @@ export default function ConsultationManager({ data }: { data: Row }) {
           </div>
           <div style={{ display: "grid", gap: 6, marginTop: 14 }}>
             {types.map((type) => (
-              <div key={type.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13.5 }}>
-                <strong>{localizedField(lang, { ar: type.title_ar, en: type.title_en })}</strong>
-                <span className="chip">{durationLabel(type.duration_minutes, lang)}</span>
-                <span className="chip chip-gold">{money(type.price_cents)}</span>
-                <span className={`chip ${type.is_active ? "" : "chip-lock"}`}>{type.is_active ? tr("مفعّلة") : tr("موقوفة")}</span>
+              <div key={type.id} className="admin-item" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13.5 }}>
+                <div className="admin-item-head" style={{ display: "contents" }}>
+                  <strong>{localizedField(lang, { ar: type.title_ar, en: type.title_en })}</strong>
+                  <span className="admin-item-chips" style={{ display: "contents" }}>
+                    <span className="chip">{durationLabel(type.duration_minutes, lang)}</span>
+                    <span className="chip chip-gold">{money(type.price_cents)}</span>
+                    <span className={`chip ${type.is_active ? "" : "chip-lock"}`}>{type.is_active ? tr("مفعّلة") : tr("موقوفة")}</span>
+                  </span>
+                </div>
                 <span style={{ flex: 1 }} />
-                <button className="btn btn-outline btn-sm" onClick={() => setTypeForm({ ...type, is_active: type.is_active })}>{tr("تعديل")}</button>
-                <button className="btn btn-danger btn-sm" disabled={busy === "deleteConsultationType"} onClick={() => { if (window.confirm(tr("حذف النوع ومواعيده؟"))) void run("deleteConsultationType", { id: type.id }, "تم الحذف"); }}>{tr("حذف")}</button>
+                <div className="admin-item-actions" style={{ display: "contents" }}>
+                  <button className="btn btn-outline btn-sm" onClick={() => setTypeForm({ ...type, is_active: type.is_active })}>{tr("تعديل")}</button>
+                  <button className="btn btn-danger btn-sm" disabled={busy === "deleteConsultationType"} onClick={() => { if (window.confirm(tr("حذف النوع ومواعيده؟"))) void run("deleteConsultationType", { id: type.id }, "تم الحذف"); }}>{tr("حذف")}</button>
+                </div>
               </div>
             ))}
             {types.length === 0 && <p className="muted" style={{ margin: 0 }}>{tr("لا توجد استشارات بعد.")}</p>}
@@ -127,19 +134,23 @@ export default function ConsultationManager({ data }: { data: Row }) {
             <button className="btn btn-primary" disabled={!slotType || !slotDate || busy === "createConsultationSlots"} onClick={createSlots}>{tr("إضافة مواعيد")}</button>
           </div>
           {slotError && <p role="alert" style={{ color: "var(--danger)", fontSize: 13, margin: "8px 0 0" }}>{slotError}</p>}
-          <div style={{ display: "grid", gap: 6, marginTop: 14, maxHeight: 320, overflowY: "auto" }}>
+          <div className="admin-slot-list" style={{ display: "grid", gap: 6, marginTop: 14, maxHeight: 320, overflowY: "auto" }}>
             {slots.map((slot) => (
-              <div key={slot.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
-                <span>{formatSlotDateTime(slot.starts_at, lang)}</span>
-                <span className="chip" style={{ fontSize: 10.5 }}>{typeName(slot.type_id)}</span>
-                <span className={`chip ${slot.status === "open" ? "chip-gold" : slot.status === "booked" ? "chip-accent" : "chip-lock"}`} style={{ fontSize: 10.5 }}>
-                  {slot.status === "open" ? tr("متاح") : slot.status === "booked" ? tr("محجوز") : tr("مغلق")}
-                </span>
+              <div key={slot.id} className="admin-item" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+                <div className="admin-item-head" style={{ display: "contents" }}>
+                  <span>{formatSlotDateTime(slot.starts_at, lang)}</span>
+                  <span className="admin-item-chips" style={{ display: "contents" }}>
+                    <span className="chip" style={{ fontSize: 10.5 }}>{typeName(slot.type_id)}</span>
+                    <span className={`chip ${slot.status === "open" ? "chip-gold" : slot.status === "booked" ? "chip-accent" : "chip-lock"}`} style={{ fontSize: 10.5 }}>
+                      {slot.status === "open" ? tr("متاح") : slot.status === "booked" ? tr("محجوز") : tr("مغلق")}
+                    </span>
+                  </span>
+                </div>
                 <span style={{ flex: 1 }} />
-                {slot.status !== "booked" && <>
+                {slot.status !== "booked" && <div className="admin-item-actions" style={{ display: "contents" }}>
                   <button className="btn btn-outline btn-sm" disabled={busy === "setConsultationSlotStatus"} onClick={() => run("setConsultationSlotStatus", { id: slot.id, status: slot.status === "open" ? "closed" : "open" }, "تم التحديث")}>{slot.status === "open" ? tr("إغلاق") : tr("فتح")}</button>
                   <button className="btn btn-danger btn-sm" disabled={busy === "deleteConsultationSlot"} onClick={() => { if (window.confirm(tr("حذف الموعد؟"))) void run("deleteConsultationSlot", { id: slot.id }, "تم الحذف"); }}>{tr("حذف")}</button>
-                </>}
+                </div>}
               </div>
             ))}
             {slots.length === 0 && <p className="muted" style={{ margin: 0 }}>{tr("لا توجد مواعيد متاحة حالياً.")}</p>}
@@ -147,7 +158,8 @@ export default function ConsultationManager({ data }: { data: Row }) {
         </div>
 
         <div className="card pad" style={{ overflowX: "auto" }}>
-          <h3 className="font-head" style={{ marginBottom: 12 }}>{tr("حجوزات الاستشارات")}</h3>
+          <h3 className="font-head" style={{ marginBottom: 6 }}>{tr("حجوزات الاستشارات")}</h3>
+          <p className="muted" style={{ margin: "0 0 12px", fontSize: 12.5 }}>{tr("تظهر هنا الحجوزات غير المؤكدة فقط.")}</p>
           <table className="table">
             <thead><tr>{["الطالب", "واتساب", "الاستشارة", "الموعد", "السعر", "الخصم", "الإجمالي", "الحالة", "إجراء"].map((item) => <th key={item}>{tr(item)}</th>)}</tr></thead>
             <tbody>
@@ -187,11 +199,14 @@ export default function ConsultationManager({ data }: { data: Row }) {
           {requests.length === 0 ? <p className="muted" style={{ margin: 0 }}>{tr("لا توجد طلبات استشارة.")}</p> : (
             <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
               {requests.map((request) => (
-                <div key={request.id} style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                  <strong>{request.name}</strong>
-                  <a className="muted" href={`mailto:${request.email}`}>{request.email}</a>
-                  <span style={{ flex: 1 }} />
-                  <span className="chip" style={{ fontSize: 10.5 }}>{request.status}</span>
+                <div key={request.id} className="admin-item admin-request-row" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                  <div className="admin-item-head" style={{ display: "contents" }}>
+                    <strong>{request.name}</strong>
+                    <span className="admin-item-chips" style={{ display: "contents" }}>
+                      <a className="muted" href={`mailto:${request.email}`}>{request.email}</a>
+                      <span className="chip" style={{ fontSize: 10.5 }}>{request.status}</span>
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>

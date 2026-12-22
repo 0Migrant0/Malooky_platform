@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/LocalizedLink";
 import type { Course } from "@/lib/types";
 import { money } from "@/lib/ui";
 

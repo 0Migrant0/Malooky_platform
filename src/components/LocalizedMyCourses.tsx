@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/LocalizedLink";
 import { useLang } from "@/components/LangProvider";
 import { localizedField } from "@/lib/i18n";
 import { courseProgress, levelProgress, levelUnlocked, hasCourseRow } from "@/lib/access";
@@ -25,40 +25,81 @@ export default function LocalizedMyCourses({ courses, levels, lessons, access, p
   const productName = (order: ManualOrder) => {
     if (order.course_id) {
       const course = courses.find((item) => item.id === order.course_id);
-      return course ? localizedField(lang, { ar: course.title_ar, en: course.title_en }) : tr("كورس");
+      return course ? localizedField(lang, { ar: course.title_ar, en: course.title_en, zh: course.title_zh }) : tr("كورس");
     }
     if (order.package_id) {
       const pack = packages.find((item) => item.id === order.package_id);
       return pack ? localizedField(lang, { ar: pack.title_ar, en: pack.title_en }) : tr("باقة");
     }
     const level = levels.find((item) => item.id === order.level_id);
-    return level ? localizedField(lang, { ar: level.title_ar, en: level.title_en }) : tr("مستوى");
+    return level ? localizedField(lang, { ar: level.title_ar, en: level.title_en, zh: level.title_zh }) : tr("مستوى");
   };
   const orderStatus = (status: string) => status === "approved" ? tr("مقبول") : status === "rejected" ? tr("مرفوض") : tr("معلّق");
   const bookingStatus = (status: string) => status === "confirmed" ? tr("مؤكد") : status === "cancelled" ? tr("ملغى") : status === "completed" ? tr("مكتمل") : tr("معلّق");
 
   return (
-    <div className="container" style={{ padding: "50px 20px" }}>
-      <h1 className="section-title">{tr("كورساتي")}</h1>
-      <p className="section-sub">{tr("تابع تقدمك وكمّل من حيث توقفت.")}</p>
-      {courses.length === 0 ? <div className="card pad" style={{ marginTop: 24, textAlign: "center" }}><div style={{ fontSize: 36 }}>🎨</div><p style={{ fontWeight: 600, marginTop: 8 }}>{tr("لم تُسجّل في أي كورس بعد")}</p><Link className="btn btn-primary" style={{ marginTop: 14 }} href="/courses">{tr("تصفح الكورسات")}</Link></div> : (
-        <div className="grid grid-3" style={{ marginTop: 26 }}>
+    <div className="container section" style={{ paddingBottom: 0 }}>
+      <div className="chapter-head" style={{ marginBottom: "clamp(28px, 3.4vw, 48px)" }}>
+        <span className="eyebrow">{tr("كورساتي")}</span>
+        <h1 className="section-title">{tr("كورساتي")}</h1>
+        <p className="section-sub">{tr("تابع تقدمك وكمّل من حيث توقفت.")}</p>
+      </div>
+
+      {courses.length === 0 ? (
+        <div className="empty-state">
+          <span className="empty-state-mark" aria-hidden="true">م</span>
+          <p style={{ fontWeight: 500, fontSize: 18, margin: 0 }}>{tr("لم تُسجّل في أي كورس بعد")}</p>
+          <Link className="btn btn-primary" href="/courses">{tr("تصفح الكورسات")}</Link>
+        </div>
+      ) : (
+        <div className="grid grid-3">
           {courses.map((course) => {
             const courseLevels = levels.filter((level) => level.course_id === course.id);
             const percent = courseProgress(courseLevels, lessons, progress);
             const owned = hasCourseRow(course.id, access);
             const nextLevel = courseLevels.find((level, index) => levelUnlocked(courseLevels, index, access, progress, lessons) && levelProgress(level, lessons, progress) < 100);
-            const title = localizedField(lang, { ar: course.title_ar, en: course.title_en });
+            const title = localizedField(lang, { ar: course.title_ar, en: course.title_en, zh: course.title_zh });
             const completeCount = courseLevels.filter((level) => levelProgress(level, lessons, progress) >= 100).length;
-            return <div key={course.id} className="card" style={{ overflow: "hidden" }}><div style={{ position: "relative", aspectRatio: "16/8", background: "var(--primary-soft)" }}>{course.cover_url ? <img src={course.cover_url} alt={title} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div className="font-head" style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 54, color: "var(--primary)", opacity: 0.3 }}>م</div>}</div><div style={{ padding: 18 }}><div style={{ display: "flex", alignItems: "center", gap: 12 }}><ProgressRing value={percent} /><div><div className="font-head" style={{ fontWeight: 700, fontSize: 17 }}>{title}</div><div className="muted" style={{ fontSize: 13 }}>{completeCount}/{courseLevels.length} {tr("مستويات مكتملة")}</div></div></div><div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}><Link className="btn btn-primary btn-sm" href={`/learn/${course.slug}${nextLevel ? `?level=${nextLevel.id}` : ""}`}>{tr(percent === 0 ? "ابدأ الكورس" : "متابعة التعلم")} ←</Link>{!owned && <span className="chip chip-lock">{tr("وصول جزئي")}</span>}</div></div></div>;
+            return (
+              <article key={course.id} className="course-card">
+                <div className="course-cover">
+                  {course.cover_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={course.cover_url} alt={title} loading="lazy" />
+                  ) : (
+                    <div className="placeholder-art" style={{ width: "100%", height: "100%" }} aria-hidden="true">
+                      <span style={{ fontSize: 64 }}>م</span>
+                    </div>
+                  )}
+                </div>
+                <div className="course-card-body">
+                  <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                    <ProgressRing value={percent} />
+                    <div>
+                      <div className="course-card-title" style={{ fontSize: 20 }}>{title}</div>
+                      <div className="muted" style={{ fontSize: 13 }}>{completeCount}/{courseLevels.length} {tr("مستويات مكتملة")}</div>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 10, marginTop: 18, flexWrap: "wrap", alignItems: "center" }}>
+                    <Link className="btn btn-primary btn-sm" href={`/learn/${course.slug}${nextLevel ? `?level=${nextLevel.id}` : ""}`}>
+                      {tr(percent === 0 ? "ابدأ الكورس" : "متابعة التعلم")} ←
+                    </Link>
+                    {!owned && <span className="chip chip-lock">{tr("وصول جزئي")}</span>}
+                  </div>
+                </div>
+              </article>
+            );
           })}
         </div>
       )}
 
-      <section style={{ marginTop: 46 }}>
-        <h2 className="section-title" style={{ fontSize: 24 }}>{tr("طلبات الدفع")}</h2>
+      <section className="section" style={{ paddingBottom: 0 }}>
+        <div className="chapter-head">
+          <span className="eyebrow">{tr("الحساب")}</span>
+          <h2 className="section-title" style={{ fontSize: "clamp(24px, 2.6vw, 34px)" }}>{tr("طلبات الدفع")}</h2>
+        </div>
         {orders.length === 0 ? <p className="muted">{tr("لا توجد طلبات دفع.")}</p> : (
-          <div className="card pad" style={{ overflowX: "auto", marginTop: 14 }}>
+          <div className="card pad" style={{ overflowX: "auto" }}>
             <table className="table">
               <thead><tr>{["المنتج", "السعر", "الخصم", "الإجمالي", "الحالة", "التاريخ"].map((item) => <th key={item}>{tr(item)}</th>)}</tr></thead>
               <tbody>
@@ -78,10 +119,13 @@ export default function LocalizedMyCourses({ courses, levels, lessons, access, p
         )}
       </section>
 
-      <section style={{ marginTop: 36 }}>
-        <h2 className="section-title" style={{ fontSize: 24 }}>{tr("حجوزات الاستشارات")}</h2>
+      <section className="section-tight">
+        <div className="chapter-head">
+          <span className="eyebrow">{tr("الحساب")}</span>
+          <h2 className="section-title" style={{ fontSize: "clamp(24px, 2.6vw, 34px)" }}>{tr("حجوزات الاستشارات")}</h2>
+        </div>
         {bookings.length === 0 ? <p className="muted">{tr("لا توجد استشارات بعد.")}</p> : (
-          <div className="card pad" style={{ overflowX: "auto", marginTop: 14 }}>
+          <div className="card pad" style={{ overflowX: "auto" }}>
             <table className="table">
               <thead><tr>{["الاستشارة", "الموعد", "الإجمالي", "الحالة"].map((item) => <th key={item}>{tr(item)}</th>)}</tr></thead>
               <tbody>

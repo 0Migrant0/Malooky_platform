@@ -10,11 +10,14 @@ export default function LocalizedPageFailure({ reason }: { reason: PageDataFailu
     : "تعذّر تحميل هذه الصفحة، حاول مرة أخرى.";
 
   return (
-    <section className="container" role="alert" aria-live="assertive" style={{ padding: "80px 20px", textAlign: "center" }}>
-      <p className="muted">{tr(message)}</p>
-      <button className="btn btn-primary" type="button" onClick={() => window.location.reload()}>
-        {tr("إعادة المحاولة")}
-      </button>
+    <section className="container" role="alert" aria-live="assertive">
+      <div className="empty-state" style={{ marginTop: "clamp(32px, 5vw, 64px)", border: "1px solid var(--border)" }}>
+        <span className="empty-state-mark" aria-hidden="true">م</span>
+        <p className="muted" style={{ margin: 0, maxWidth: 460 }}>{tr(message)}</p>
+        <button className="btn btn-primary" type="button" onClick={() => window.location.reload()}>
+          {tr("إعادة المحاولة")}
+        </button>
+      </div>
     </section>
   );
 }

@@ -1,8 +1,8 @@
 import { supabaseAdmin } from "@/lib/supabase";
+import { stripeTestMode } from "@/lib/stripe";
 import DonateForm from "./DonateForm";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "ادعم المنصة" };
 
 export default async function DonatePage() {
   let stripeEnabled = false;
@@ -12,5 +12,5 @@ export default async function DonatePage() {
   } catch {
     stripeEnabled = false;
   }
-  return <DonateForm stripeEnabled={stripeEnabled} />;
+  return <DonateForm stripeEnabled={stripeEnabled} demoPayment={stripeEnabled && stripeTestMode()} />;
 }

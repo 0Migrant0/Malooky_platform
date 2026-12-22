@@ -5,18 +5,21 @@ import LocalizedMyCourses from "@/components/LocalizedMyCourses";
 import LocalizedPageFailure from "@/components/LocalizedPageFailure";
 import { loadPageData } from "@/lib/page-data";
 import { loadRequiredPageQueries } from "@/lib/server-page-queries";
+import { expirePendingBookings } from "@/lib/booking-expiry";
+import { requestLang } from "@/lib/request-locale";
+import { localizedPath } from "@/lib/locale-path";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "كورساتي" };
 
 export default async function MyCoursesPage() {
   const session = await loadPageData("my-courses-session", () => getUserFromCookies({ throwOnError: true }));
   if (!session.ok) return <LocalizedPageFailure reason={session.reason} />;
   const me = session.data;
-  if (!me) redirect("/login");
+  if (!me) redirect(localizedPath(await requestLang(), "/login"));
 
   const result = await loadPageData("my-courses", async () => {
     const db = supabaseAdmin();
+    await expirePendingBookings(db);
     const responses = await loadRequiredPageQueries(() => Promise.all([
       db.from("access").select("course_id,level_id,source").eq("user_id", me.id),
       db.from("courses").select("*").eq("is_published", true).order("sort"),

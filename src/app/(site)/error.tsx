@@ -14,9 +14,12 @@ export default function SiteError({ error, reset }: { error: Error & { digest?: 
   const tr = (source: string) => translate(lang, source);
 
   return (
-    <section className="container" role="alert" aria-live="assertive" style={{ padding: "80px 20px", textAlign: "center" }}>
-      <p className="muted">{tr("تعذّر تحميل هذه الصفحة، حاول مرة أخرى.")}</p>
-      <button className="btn btn-primary" type="button" onClick={reset}>{tr("إعادة المحاولة")}</button>
+    <section className="container" role="alert" aria-live="assertive">
+      <div className="empty-state" style={{ marginTop: "clamp(32px, 5vw, 64px)", border: "1px solid var(--border)" }}>
+        <span className="empty-state-mark" aria-hidden="true">م</span>
+        <p className="muted" style={{ margin: 0, maxWidth: 460 }}>{tr("تعذّر تحميل هذه الصفحة، حاول مرة أخرى.")}</p>
+        <button className="btn btn-primary" type="button" onClick={reset}>{tr("إعادة المحاولة")}</button>
+      </div>
     </section>
   );
 }

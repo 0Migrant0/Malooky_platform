@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbClient } from "@/lib/d1/client";
 import { logApiError } from "@/lib/api-error";
 
 export type AuditActor = { id: string; email: string };
@@ -68,7 +68,7 @@ function redact(value: unknown): unknown {
   );
 }
 
-async function readSnapshot(db: SupabaseClient, table: string, filters: Array<[string, string | null]>): Promise<unknown> {
+async function readSnapshot(db: DbClient, table: string, filters: Array<[string, string | null]>): Promise<unknown> {
   if (filters.length === 0) return null;
   // يجب استدعاء db.from عبر الكائن نفسه: النداء المنفصل يفقد this.rest ويرمي TypeError.
   let query = db.from(table).select("*");
@@ -79,7 +79,7 @@ async function readSnapshot(db: SupabaseClient, table: string, filters: Array<[s
 }
 
 export async function captureAdminAuditContext(
-  db: SupabaseClient,
+  db: DbClient,
   action: string,
   payload: Record<string, unknown>,
 ): Promise<AuditContext | null> {
@@ -96,7 +96,7 @@ export async function captureAdminAuditContext(
 }
 
 export async function writeAdminAuditLog(
-  db: SupabaseClient,
+  db: DbClient,
   actor: AuditActor,
   action: string,
   context: AuditContext,

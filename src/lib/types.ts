@@ -26,8 +26,10 @@ export interface Course {
   slug: string;
   title_ar: string;
   title_en: string | null;
+  title_zh: string | null;
   subtitle_ar: string | null;
   subtitle_en: string | null;
+  subtitle_zh: string | null;
   kind: CourseKind;
   sort: number;
   cover_url: string | null;
@@ -47,8 +49,10 @@ export interface Level {
   course_id: string;
   title_ar: string;
   title_en: string | null;
+  title_zh: string | null;
   description_ar: string | null;
   description_en: string | null;
+  description_zh: string | null;
   sort: number;
   /** علاقة المستوى داخل الكورس */
   relation: CourseRelation;
@@ -62,6 +66,7 @@ export interface Lesson {
   subsection: SubsectionKey;
   title_ar: string;
   title_en: string | null;
+  title_zh: string | null;
   kind: LessonKind;
   sort: number;
   duration_seconds: number | null;
@@ -69,14 +74,15 @@ export interface Lesson {
   drive_url: string | null;
   body_ar: string | null;
   body_en: string | null;
+  body_zh: string | null;
   is_free_preview: boolean;
   /** اللغات المتوفرة لهذا الدرس (كل لغة = فيديو مرفوع منفصل) */
   langs: VideoLang[] | null;
 }
 
-export type PublicCourse = Pick<Course, "id" | "slug" | "title_ar" | "title_en" | "subtitle_ar" | "subtitle_en" | "price_cents" | "is_free">;
-export type PublicCourseLevel = Pick<Level, "id" | "course_id" | "title_ar" | "title_en" | "description_ar" | "description_en" | "sort" | "is_free" | "price_cents">;
-export type PublicCourseLesson = Pick<Lesson, "id" | "level_id" | "subsection" | "title_ar" | "title_en" | "is_free_preview" | "kind">;
+export type PublicCourse = Pick<Course, "id" | "slug" | "title_ar" | "title_en" | "title_zh" | "subtitle_ar" | "subtitle_en" | "subtitle_zh" | "price_cents" | "is_free">;
+export type PublicCourseLevel = Pick<Level, "id" | "course_id" | "title_ar" | "title_en" | "title_zh" | "description_ar" | "description_en" | "description_zh" | "sort" | "is_free" | "price_cents">;
+export type PublicCourseLesson = Pick<Lesson, "id" | "level_id" | "subsection" | "title_ar" | "title_en" | "title_zh" | "is_free_preview" | "kind">;
 
 export interface Progress {
   user_id?: string;

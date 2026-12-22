@@ -13,7 +13,7 @@ describe("retired product surfaces", () => {
   });
 
   it("removes the VIP promotion and database dependency from the homepage", () => {
-    const page = source("../app/(site)/page.tsx");
+    const page = source("../app/(site)/(home)/page.tsx");
     const homePage = source("../components/LocalizedHomePage.tsx");
     const homeContent = source("../components/LocalizedHomeContent.tsx");
 
@@ -38,7 +38,7 @@ describe("retired product surfaces", () => {
     const booking = source("../app/(site)/consult/ConsultBooking.tsx");
 
     expect(page).toContain("consultation_slots");
-    expect(page).toContain('redirect("/login?next=/consult")');
+    expect(page).toContain('localizedPath(await requestLang(), "/login?next=/consult")');
     expect(page).toContain("ConsultBooking");
     expect(page).not.toContain("buildTrainerWhatsAppUrl");
     expect(page).not.toContain("<form");

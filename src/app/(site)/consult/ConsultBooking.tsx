@@ -7,6 +7,9 @@ import { readApiResponse } from "@/lib/client-api";
 import { money } from "@/lib/ui";
 import { durationLabel, formatSlotDateTime } from "@/lib/consultations";
 import type { ConsultationSlot, ConsultationType } from "@/lib/types";
+import dynamic from "next/dynamic";
+
+const LetterField = dynamic(() => import("@/components/LetterField"), { ssr: false });
 
 type Quote = { code: string; discountCents: number; totalCents: number } | null;
 
@@ -123,9 +126,9 @@ export default function ConsultBooking({
 
   if (success) {
     return (
-      <div className="container" style={{ maxWidth: 620, padding: "70px 20px" }}>
-        <div className="card pad" style={{ textAlign: "center", display: "grid", gap: 12 }}>
-          <div style={{ fontSize: 40 }}>✅</div>
+      <div className="container" style={{ maxWidth: 640, paddingBlock: "clamp(48px, 7vw, 96px)" }}>
+        <div className="auth-card" style={{ textAlign: "center", justifyItems: "center", gap: 12 }}>
+          <span className="empty-state-mark" aria-hidden="true">✓</span>
           <h1 className="section-title" style={{ margin: 0 }}>{tr("تم استلام حجزك")}</h1>
           <p className="muted" style={{ margin: 0 }}>{tr("بانتظار تأكيد الإدارة بعد الدفع")}</p>
           <div style={{ display: "grid", gap: 6, fontSize: 15 }}>
@@ -141,14 +144,20 @@ export default function ConsultBooking({
   }
 
   return (
-    <div className="container" style={{ maxWidth: 720, padding: "60px 20px" }}>
-      <h1 className="section-title">{tr("حجز استشارة")}</h1>
-      <p className="section-sub">{tr("اختر نوع الاستشارة والموعد، وسنتواصل معك على واتساب بعد تأكيد الدفع.")}</p>
+    <>
+    <LetterField />
+    <div className="container consult-stage letter-field-content" style={{ maxWidth: 800, paddingBlock: "clamp(40px, 6vw, 88px)" }}>
+      <div className="consult-content">
+      <div className="chapter-head">
+        <span className="eyebrow">{tr("الاستشارات")}</span>
+        <h1 className="section-title">{tr("حجز استشارة")}</h1>
+        <p className="section-sub">{tr("اختر نوع الاستشارة والموعد، وسنتواصل معك على واتساب بعد تأكيد الدفع.")}</p>
+      </div>
 
       {types.length === 0 ? (
         <div className="card pad" style={{ marginTop: 22 }}><p className="muted" style={{ margin: 0 }}>{tr("لا توجد استشارات بعد.")}</p></div>
       ) : (
-        <form onSubmit={submit} className="card pad" style={{ display: "grid", gap: 14, marginTop: 22 }}>
+        <form onSubmit={submit} className="card pad" style={{ display: "grid", gap: 18, marginTop: 8 }}>
           <div>
             <label className="label">{tr("اختر نوع الاستشارة")}</label>
             <div style={{ display: "grid", gap: 8 }}>
@@ -209,11 +218,15 @@ export default function ConsultBooking({
             </div>
           )}
 
+          <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>⏳ {tr("الحجز غير المؤكد يُلغى تلقائياً بعد 3 ساعات.")}</p>
+
           <button className="btn btn-primary" type="submit" disabled={busy || !selectedType || !typeSlots.length}>
             {busy ? tr("جارٍ الإرسال…") : tr("تأكيد الحجز")}
           </button>
         </form>
       )}
+      </div>
     </div>
+    </>
   );
 }

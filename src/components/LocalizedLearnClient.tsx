@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocalizedLink";
 import type { Access, Lesson, Level, Progress } from "@/lib/types";
 import type { VideoLang } from "@/lib/i18n";
 import { localizedField, localizeApiError, translate } from "@/lib/i18n";
@@ -14,11 +14,11 @@ const SUBSECTION_COPY = { exercises: "تمارين", writing: "طريقة الك
 const SUBSECTION_ICON = { exercises: "🏋️", writing: "✍️", mistakes: "⚠️", feedback: "⭐", faq: "❓" } as const;
 
 export interface LearnViewProps {
-  course: { title_ar: string; title_en: string | null };
+  course: { title_ar: string; title_en: string | null; title_zh?: string | null };
   slug: string;
   levels: Level[];
   lessons: Lesson[];
-  upcoming: Array<{ id: string; level_id: string; subsection: string; title_ar: string; title_en: string | null }>;
+  upcoming: Array<{ id: string; level_id: string; subsection: string; title_ar: string; title_en: string | null; title_zh?: string | null }>;
   access: Access[];
   progress: Progress[];
   currentLevelId: string;
@@ -45,12 +45,12 @@ export default function LocalizedLearnClient(p: LearnViewProps) {
   const lessons = useMemo(() => lessonsOfLevel(level?.id || "", p.lessons), [level, p.lessons]);
   const upcoming = p.upcoming || [];
   const lesson = lessons.find((item) => item.id === lessonId) || lessons[0];
-  const courseTitle = localizedField(lang, { ar: p.course.title_ar, en: p.course.title_en });
-  const levelTitle = level ? localizedField(lang, { ar: level.title_ar, en: level.title_en }) : "";
+  const courseTitle = localizedField(lang, { ar: p.course.title_ar, en: p.course.title_en, zh: p.course.title_zh });
+  const levelTitle = level ? localizedField(lang, { ar: level.title_ar, en: level.title_en, zh: level.title_zh }) : "";
 
   useEffect(() => {
     const saved = localStorage.getItem("malooky.vlang");
-    setVideoLang(saved === "en" ? "en" : "ar");
+    setVideoLang(saved === "en" || saved === "zh" ? saved : "ar");
   }, []);
 
   const isDone = progress.some((item) => item.lesson_id === lesson?.id && item.completed);
@@ -99,64 +99,114 @@ export default function LocalizedLearnClient(p: LearnViewProps) {
 
   const effectiveLang = lesson ? pickLang(lesson, videoLang) : "ar";
   const subsectionLabel = (source: string) => translate(lang, source);
-  const lessonTitle = lesson ? localizedField(lang, { ar: lesson.title_ar, en: lesson.title_en }) : "";
+  const lessonTitle = lesson ? localizedField(lang, { ar: lesson.title_ar, en: lesson.title_en, zh: lesson.title_zh }) : "";
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 340px", gap: 0, minHeight: "calc(100vh - 64px)" }} className="learn-grid">
-      <div style={{ padding: "22px 26px", minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+    <div className="learn-grid">
+      <div className="learn-main">
+        <div className="learn-topbar">
           <Link href="/my" className="btn btn-ghost btn-sm">← {tr("كورساتي")}</Link>
           <span className="chip">{courseTitle}</span>
-          <span className="chip chip-accent">{levelTitle}</span>
+          <span className="chip chip-gold">{levelTitle}</span>
         </div>
         <div className="player-wrap" data-lesson={lesson?.id}>
           {playing ? <SecurePlayer key={`${lesson?.id}-${effectiveLang}-${playing}`} lessonId={lesson!.id} lang={effectiveLang} siteLang={lang} loadingText={tr("جارٍ فتح البث الآمن…")} videoTitle={tr("فيديو")} /> : (
-            <button onClick={() => setPlaying(true)} style={{ width: "100%", aspectRatio: "16/9", background: "linear-gradient(140deg, #10282b, #0b1c1e)", color: "#fff", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }}>
-              <span style={{ fontSize: 46 }}>▶</span><span className="font-head" style={{ fontSize: 19, fontWeight: 600 }}>{lessonTitle}</span><span style={{ fontSize: 12.5, opacity: 0.6 }}>{tr("البث محمي — سجّل المشاهدة للبدء")}</span>
+            <button className="player-poster" onClick={() => setPlaying(true)}>
+              <span className="player-poster-icon" aria-hidden="true">▶</span>
+              <span className="font-head" style={{ fontSize: 21, fontWeight: 500 }}>{lessonTitle}</span>
+              <span style={{ fontSize: 12.5, opacity: 0.65 }}>{tr("البث محمي — سجّل المشاهدة للبدء")}</span>
             </button>
           )}
           {playing && <WatermarkOverlay text={`${p.user.name} · ${p.user.email}`} />}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
-          <div className="font-head" style={{ fontSize: 20, fontWeight: 700, flex: 1 }}>{lessonTitle}</div>
-          <div className="chip" style={{ gap: 8 }}>🌐 {tr("لغة الفيديو:")}<select className="select" style={{ padding: "2px 6px", width: "auto", fontSize: 13 }} value={effectiveLang} onChange={(event) => changeVideoLang(event.target.value as VideoLang)}>{(lesson?.langs || ["ar"]).map((item) => <option key={item} value={item}>{item === "ar" ? tr("العربية") : tr("الإنجليزية")}</option>)}</select></div>
-          <button className={`btn btn-sm ${isDone ? "btn-outline" : "btn-accent"}`} disabled={isDone || doneBusy} onClick={markDone}>{isDone ? tr("مكتمل ✓") : doneBusy ? tr("جارٍ الحفظ…") : tr("تحديد كمكتمل ✓")}</button>
+        <div className="learn-title-row">
+          <div className="learn-title">{lessonTitle}</div>
+          <div className="chip" style={{ gap: 8 }}>🌐 {tr("لغة الفيديو:")}<select className="select select-compact" style={{ width: "auto", fontSize: 13, minWidth: 0 }} value={effectiveLang} onChange={(event) => changeVideoLang(event.target.value as VideoLang)}>{(lesson?.langs || ["ar"]).map((item) => <option key={item} value={item}>{item === "ar" ? tr("العربية") : item === "en" ? tr("الإنجليزية") : tr("الصينية")}</option>)}</select></div>
+          <button className={`btn btn-sm ${isDone ? "btn-outline" : "btn-primary"}`} disabled={isDone || doneBusy} onClick={markDone}>{isDone ? tr("مكتمل ✓") : doneBusy ? tr("جارٍ الحفظ…") : tr("تحديد كمكتمل ✓")}</button>
         </div>
-        {doneError && <div role="alert" style={{ color: "var(--danger)", marginTop: 10 }}>{doneError}</div>}
-        {lesson?.body_ar && <div className="card pad" style={{ marginTop: 16 }}><div style={{ whiteSpace: "pre-wrap", fontSize: 15 }}>{localizedField(lang, { ar: lesson.body_ar, en: lesson.body_en })}</div></div>}
-        {lesson?.drive_url && <a className="btn btn-outline" style={{ marginTop: 14 }} href={lesson.drive_url} target="_blank" rel="noreferrer">📂 {tr("ملفات التمرين على Drive")}</a>}
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18, gap: 10 }}>
+        {doneError && <div role="alert" style={{ color: "var(--danger)", marginTop: 12 }}>{doneError}</div>}
+        {(lesson?.body_ar || lesson?.body_en || lesson?.body_zh) && <div className="card pad" style={{ marginTop: 20 }}><div style={{ whiteSpace: "pre-wrap", fontSize: 15, lineHeight: 1.95 }}>{localizedField(lang, { ar: lesson.body_ar, en: lesson.body_en, zh: lesson.body_zh })}</div></div>}
+        {lesson?.drive_url && <a className="btn btn-outline" style={{ marginTop: 16 }} href={lesson.drive_url} target="_blank" rel="noreferrer">📂 {tr("ملفات التمرين على Drive")}</a>}
+        <div className="learn-nav">
           {(() => { const previous = lessons[lessons.findIndex((item) => item.id === lesson?.id) - 1]; return previous ? <button className="btn btn-outline btn-sm" onClick={() => goto(level!.id, previous.id)}>→ {tr("السابق")}</button> : <span />; })()}
           {(() => {
             const next = lessons[lessons.findIndex((item) => item.id === lesson?.id) + 1];
             if (next) return <button className="btn btn-primary btn-sm" onClick={() => goto(level!.id, next.id)}>{tr("التالي")} ←</button>;
             const nextLevel = levels[levelIdx + 1];
-            if (nextLevel && levelUnlocked(levels, levelIdx + 1, p.access, progress, p.lessons)) return <button className="btn btn-primary btn-sm" onClick={() => goto(nextLevel.id)}>{tr("المستوى التالي:")} {localizedField(lang, { ar: nextLevel.title_ar, en: nextLevel.title_en })} ←</button>;
-            if (nextLevel) return <span className="chip chip-lock">🔒 {tr("أكمل")} {levelTitle} 100% {tr("لفتح")} {localizedField(lang, { ar: nextLevel.title_ar, en: nextLevel.title_en })}</span>;
+            if (nextLevel && levelUnlocked(levels, levelIdx + 1, p.access, progress, p.lessons)) return <button className="btn btn-primary btn-sm" onClick={() => goto(nextLevel.id)}>{tr("المستوى التالي:")} {localizedField(lang, { ar: nextLevel.title_ar, en: nextLevel.title_en, zh: nextLevel.title_zh })} ←</button>;
+            if (nextLevel) return <span className="chip chip-lock">🔒 {tr("أكمل")} {levelTitle} 100% {tr("لفتح")} {localizedField(lang, { ar: nextLevel.title_ar, en: nextLevel.title_en, zh: nextLevel.title_zh })}</span>;
             return <span className="chip chip-gold">{tr("🎉 أنهيت الكورس بالكامل")}</span>;
           })()}
         </div>
       </div>
-      <aside className="learn-side" style={{ borderInlineStart: "1px solid var(--border)", background: "var(--surface)", padding: "18px 16px", maxHeight: "calc(100vh - 64px)", overflowY: "auto" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)", marginBottom: 12 }}>{tr("محتوى الكورس")}</div>
+      <aside className="learn-side">
+        <div className="learn-side-title">{tr("محتوى الكورس")}</div>
         {levels.map((item, index) => {
           const unlocked = levelUnlocked(levels, index, p.access, progress, p.lessons);
           const percent = levelProgress(item, p.lessons, progress);
           const active = item.id === level?.id;
-          return <div key={item.id} style={{ marginBottom: 12 }}><button onClick={() => unlocked && goto(item.id)} style={{ width: "100%", textAlign: "start", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: "var(--radius)", cursor: unlocked ? "pointer" : "not-allowed", background: active ? "var(--primary-soft)" : "transparent", border: "none", opacity: unlocked ? 1 : 0.55 }}><span className="chip" style={{ minWidth: 30, justifyContent: "center" }}>{unlocked ? index + 1 : "🔒"}</span><span style={{ flex: 1 }}><strong className="font-head" style={{ fontSize: 14.5 }}>{localizedField(lang, { ar: item.title_ar, en: item.title_en })}</strong><span className="progress-track" style={{ display: "block", marginTop: 6 }}><span className="progress-fill" style={{ display: "block", width: `${percent}%` }} /></span></span><span style={{ fontSize: 11.5, color: "var(--muted)" }}>{percent}%</span></button>
-            {active && <div style={{ marginTop: 6, display: "grid", gap: 2 }}>{(Object.keys(SUBSECTION_COPY) as Array<keyof typeof SUBSECTION_COPY>).map((key) => { const items = lessons.filter((entry) => entry.subsection === key); if (!items.length) return null; const subsectionTitle = SUBSECTION_COPY[key]; return <div key={key} style={{ paddingInlineStart: 12 }}><div className="muted" style={{ fontSize: 12, fontWeight: 700, padding: "6px 8px 2px" }}>{SUBSECTION_ICON[key]} {subsectionLabel(subsectionTitle)}</div>{items.map((entry) => { const completed = progress.some((progressItem) => progressItem.lesson_id === entry.id && progressItem.completed); const current = entry.id === lesson?.id; return <button key={entry.id} onClick={() => goto(item.id, entry.id)} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "start", padding: "7px 10px", borderRadius: 10, border: "none", cursor: "pointer", background: current ? "var(--accent-soft)" : "transparent", fontWeight: current ? 700 : 400, fontSize: 13.5 }}><span style={{ width: 16, color: completed ? "var(--success)" : "var(--muted)" }}>{completed ? "✓" : "○"}</span><span style={{ flex: 1 }}>{localizedField(lang, { ar: entry.title_ar, en: entry.title_en })}</span>{entry.is_free_preview && <span className="chip" style={{ fontSize: 10, padding: "1px 7px" }}>{tr("مجاني")}</span>}</button>; })}{upcoming.filter((entry) => entry.level_id === item.id && entry.subsection === key).map((entry) => <div key={entry.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 10px", fontSize: 13.5, color: "var(--muted)", opacity: 0.75 }}><span style={{ width: 16 }}>◷</span><span style={{ flex: 1 }}>{localizedField(lang, { ar: entry.title_ar, en: entry.title_en })}</span><span className="chip chip-lock" style={{ fontSize: 10, padding: "1px 7px" }}>{tr("قريباً")}</span></div>)}</div>; })}</div>}
-          </div>;
+          return (
+            <div key={item.id} style={{ marginBottom: 14 }}>
+              <button
+                className="level-toggle"
+                data-active={active}
+                onClick={() => unlocked && goto(item.id)}
+                disabled={!unlocked}
+                style={{ opacity: unlocked ? 1 : 0.55, cursor: unlocked ? "pointer" : "not-allowed" }}
+              >
+                <span className="chip" style={{ minWidth: 30, justifyContent: "center" }}>{unlocked ? index + 1 : "🔒"}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <strong className="font-head" style={{ fontSize: 14.5, fontWeight: 500 }}>{localizedField(lang, { ar: item.title_ar, en: item.title_en, zh: item.title_zh })}</strong>
+                  <span className="progress-track" style={{ marginTop: 8 }}><span className="progress-fill" style={{ width: `${percent}%` }} /></span>
+                </span>
+                <span style={{ fontSize: 12, color: "var(--muted)" }}>{percent}%</span>
+              </button>
+              {active && (
+                <div style={{ marginTop: 8, display: "grid", gap: 2 }}>
+                  {(Object.keys(SUBSECTION_COPY) as Array<keyof typeof SUBSECTION_COPY>).map((key) => {
+                    const items = lessons.filter((entry) => entry.subsection === key);
+                    if (!items.length) return null;
+                    const subsectionTitle = SUBSECTION_COPY[key];
+                    return (
+                      <div key={key} style={{ paddingInlineStart: 8 }}>
+                        <div className="muted" style={{ fontSize: 12, fontWeight: 600, letterSpacing: ".06em", padding: "8px 10px 4px" }}>{SUBSECTION_ICON[key]} {subsectionLabel(subsectionTitle)}</div>
+                        {items.map((entry) => {
+                          const completed = progress.some((progressItem) => progressItem.lesson_id === entry.id && progressItem.completed);
+                          const current = entry.id === lesson?.id;
+                          return (
+                            <button key={entry.id} className="lesson-link" data-current={current} data-done={completed} onClick={() => goto(item.id, entry.id)}>
+                              <span className="lesson-check">{completed ? "✓" : "○"}</span>
+                              <span style={{ flex: 1 }}>{localizedField(lang, { ar: entry.title_ar, en: entry.title_en, zh: entry.title_zh })}</span>
+                              {entry.is_free_preview && <span className="chip" style={{ fontSize: 10, padding: "1px 7px" }}>{tr("مجاني")}</span>}
+                            </button>
+                          );
+                        })}
+                        {upcoming.filter((entry) => entry.level_id === item.id && entry.subsection === key).map((entry) => (
+                          <div key={entry.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", fontSize: 13.5, color: "var(--muted)", opacity: 0.75 }}>
+                            <span style={{ width: 16 }}>◷</span>
+                            <span style={{ flex: 1 }}>{localizedField(lang, { ar: entry.title_ar, en: entry.title_en, zh: entry.title_zh })}</span>
+                            <span className="chip chip-lock" style={{ fontSize: 10, padding: "1px 7px" }}>{tr("قريباً")}</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
         })}
-        <div className="muted" style={{ fontSize: 11.5, marginTop: 10, padding: "0 6px" }}>🔒 {tr("الفيديوهات محمية بعلامة مائية تحمل بياناتك — إعادة النشر مكشوفة الهوية.")}</div>
+        <div className="muted" style={{ fontSize: 12, marginTop: 14, padding: "14px 6px 0", borderTop: "1px solid var(--border)", lineHeight: 1.8 }}>
+          🔒 {tr("الفيديوهات محمية بعلامة مائية تحمل بياناتك — إعادة النشر مكشوفة الهوية.")}
+        </div>
       </aside>
-      <style>{`@media (max-width: 980px) { .learn-grid { grid-template-columns: 1fr !important; } .learn-side { border: none !important; max-height: none !important; } }`}</style>
     </div>
   );
 }
 
 
 function SecurePlayer({ lessonId, lang, siteLang, loadingText, videoTitle }: { lessonId: string; lang: VideoLang; siteLang: "ar" | "en" | "zh"; loadingText: string; videoTitle: string }) {
-  const [src, setSrc] = useState<string | null>(null);
+  const [src, setSrc] = useState<{ kind: "embed" | "file"; url: string } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -166,22 +216,29 @@ function SecurePlayer({ lessonId, lang, siteLang, loadingText, videoTitle }: { l
     void (async () => {
       try {
         const response = await fetch("/api/video-ticket", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lessonId, lang }) });
-        const result = await readApiResponse(response, (data) => typeof data.embedUrl === "string" && data.embedUrl.trim().length > 0);
+        const result = await readApiResponse(response, (data) =>
+          (typeof data.embedUrl === "string" && data.embedUrl.trim().length > 0)
+          || (typeof data.mediaUrl === "string" && data.mediaUrl.trim().length > 0));
         if (!alive) return;
-        if (!result.ok || typeof result.data.embedUrl !== "string" || !result.data.embedUrl.trim()) {
-          setError(result.ok ? undefined : result.error);
+        if (!result.ok) {
+          setError(result.error);
           return;
         }
-        setSrc(result.data.embedUrl);
+        const mediaUrl = typeof result.data.mediaUrl === "string" ? result.data.mediaUrl.trim() : "";
+        const embedUrl = typeof result.data.embedUrl === "string" ? result.data.embedUrl.trim() : "";
+        if (mediaUrl) setSrc({ kind: "file", url: mediaUrl });
+        else if (embedUrl) setSrc({ kind: "embed", url: embedUrl });
+        else setError(undefined);
       } catch {
         if (alive) setError(undefined);
       }
     })();
     return () => { alive = false; };
   }, [lessonId, lang, attempt]);
-  if (error !== null) return <div role="alert" style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center", justifyContent: "center", aspectRatio: "16/9", color: "#fff", background: "#000" }}><span>{localizeApiError(siteLang, error, "video")}</span><button className="btn btn-outline btn-sm" onClick={() => setAttempt((value) => value + 1)}>{translate(siteLang, "إعادة المحاولة")}</button></div>;
-  if (!src) return <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", justifyContent: "center", aspectRatio: "16/9", color: "#9db", background: "#000" }}>{loadingText}</div>;
-  return <iframe src={src} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onContextMenu={(event) => event.preventDefault()} title={videoTitle} />;
+  if (error !== null) return <div role="alert" style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "center", justifyContent: "center", aspectRatio: "16/9", color: "#f5f2ed", background: "#111111", padding: 20, textAlign: "center" }}><span>{localizeApiError(siteLang, error, "video")}</span><button className="btn btn-outline btn-sm" style={{ color: "#f5f2ed", borderColor: "rgba(245,242,237,.4)" }} onClick={() => setAttempt((value) => value + 1)}>{translate(siteLang, "إعادة المحاولة")}</button></div>;
+  if (!src) return <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", justifyContent: "center", aspectRatio: "16/9", color: "#d5d1ce", background: "#111111", fontSize: 14 }}>{loadingText}</div>;
+  if (src.kind === "file") return <video src={src.url} controls controlsList="nodownload" playsInline preload="metadata" onContextMenu={(event) => event.preventDefault()} title={videoTitle} style={{ width: "100%", aspectRatio: "16/9", background: "#111111", display: "block" }} />;
+  return <iframe src={src.url} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onContextMenu={(event) => event.preventDefault()} title={videoTitle} style={{ width: "100%", aspectRatio: "16/9", border: 0, display: "block" }} />;
 }
 
 function WatermarkOverlay({ text }: { text: string }) {

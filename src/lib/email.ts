@@ -51,14 +51,14 @@ export function bookingEmailHtml(input: BookingEmailInput): string {
     ["ملاحظة الطالب", input.note?.trim() || "—"],
     ["رقم الحجز", input.bookingId],
   ];
-  return `<!doctype html><html dir="rtl" lang="ar"><body style="font-family:Arial,sans-serif;background:#f6f4f2;padding:24px">
+  return `<!doctype html><html dir="rtl" lang="ar"><body style="font-family:Arial,sans-serif;background:#f5f2ed;padding:24px">
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
-    <h2 style="margin:0 0 6px;color:#403b3c">حجز استشارة جديد</h2>
-    <p style="margin:0 0 18px;color:#6b6367;font-size:14px">تأكد أن رقم الطالب على واتساب قبل التواصل.</p>
+    <h2 style="margin:0 0 6px;color:#252322">حجز استشارة جديد</h2>
+    <p style="margin:0 0 18px;color:#625d5b;font-size:14px">تأكد أن رقم الطالب على واتساب قبل التواصل.</p>
     <table style="width:100%;border-collapse:collapse;font-size:14px">
-      ${rows.map(([label, value]) => `<tr><td style="padding:8px 6px;color:#6b6367;white-space:nowrap">${escapeHtml(label)}</td><td style="padding:8px 6px;font-weight:600">${escapeHtml(value)}</td></tr>`).join("")}
+      ${rows.map(([label, value]) => `<tr><td style="padding:8px 6px;color:#625d5b;white-space:nowrap">${escapeHtml(label)}</td><td style="padding:8px 6px;font-weight:600">${escapeHtml(value)}</td></tr>`).join("")}
     </table>
-    <p style="margin:18px 0 0;font-size:13px;color:#6b6367">الدفع يدوي. أكّد الحجز من لوحة التحكم بعد استلام المبلغ.</p>
+    <p style="margin:18px 0 0;font-size:13px;color:#625d5b">الدفع يدوي. أكّد الحجز من لوحة التحكم بعد استلام المبلغ.</p>
   </div></body></html>`;
 }
 

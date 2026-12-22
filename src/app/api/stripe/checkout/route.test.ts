@@ -4,9 +4,13 @@ import { createFakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
 const mocks = vi.hoisted(() => ({
   db: null as FakeSupabase | null,
   user: { id: "student-1", email: "student@example.test", role: "student" } as { id: string; email: string; role: "student" } | null,
-  stripeCreate: vi.fn(async () => ({ url: "https://stripe.example/session" })),
+  stripeCreate: vi.fn(async (params: Record<string, unknown>) => { void params; return { url: "https://stripe.example/session" }; }),
+  customerCreate: vi.fn(async (params: Record<string, unknown>) => { void params; return { id: "cus_demo_1" }; }),
+  paymentMethodAttach: vi.fn(async (id: string, params: Record<string, unknown>) => { void id; void params; return { id: "pm_demo_1" }; }),
+  paymentMethodUpdate: vi.fn(async (id: string, params: Record<string, unknown>) => { void id; void params; return { id: "pm_demo_1" }; }),
   siteOrigin: "https://academy.example" as string | null,
   stripeEnabled: true,
+  stripeTestMode: true,
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -15,7 +19,13 @@ vi.mock("@/lib/supabase", () => ({
 }));
 vi.mock("@/lib/stripe", () => ({
   stripeEnabled: () => mocks.stripeEnabled,
-  stripeClient: () => ({ checkout: { sessions: { create: mocks.stripeCreate } } }),
+  stripeTestMode: () => mocks.stripeTestMode,
+  stripeClient: () => ({
+    checkout: { sessions: { create: mocks.stripeCreate } },
+    customers: { create: mocks.customerCreate },
+    paymentMethods: { attach: mocks.paymentMethodAttach, update: mocks.paymentMethodUpdate },
+    prices: { retrieve: vi.fn(async () => ({ unit_amount: 1200, currency: "usd" })) },
+  }),
   siteUrl: () => mocks.siteOrigin,
   currency: () => "USD",
 }));
@@ -42,8 +52,12 @@ describe("POST /api/stripe/checkout", () => {
       packages: [{ id: "package-1", title_ar: "Bundle", price_cents: 2400, is_active: true }],
     });
     mocks.stripeCreate.mockClear();
+    mocks.customerCreate.mockClear();
+    mocks.paymentMethodAttach.mockClear();
+    mocks.paymentMethodUpdate.mockClear();
     mocks.siteOrigin = "https://academy.example";
     mocks.stripeEnabled = true;
+    mocks.stripeTestMode = true;
   });
 
   it("enrolls a free course even when Stripe and online payment are off", async () => {
@@ -81,7 +95,7 @@ describe("POST /api/stripe/checkout", () => {
     await POST(request({ type: "donation", amountCents: 500 }));
 
     expect(mocks.stripeCreate).toHaveBeenCalledWith(expect.objectContaining({
-      success_url: "https://academy.example/donate?thanks=1",
+      success_url: "https://academy.example/api/stripe/confirm?session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://academy.example/donate",
     }));
   });
@@ -146,5 +160,51 @@ describe("POST /api/stripe/checkout", () => {
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "تعذّر بدء عملية الدفع، حاول مرة أخرى." });
     expect(mocks.stripeCreate).not.toHaveBeenCalled();
+  });
+
+  it("creates a normal Checkout session with a saved test-card customer when demoCard is true in test mode", async () => {
+    const response = await POST(request({ type: "course", courseId: "paid-course", demoCard: true }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ url: "https://stripe.example/session" });
+    expect(mocks.customerCreate).toHaveBeenCalledWith({ email: "student@example.test", name: "student" });
+    expect(mocks.paymentMethodAttach).toHaveBeenCalledWith("pm_card_visa", { customer: "cus_demo_1" });
+    expect(mocks.paymentMethodUpdate).toHaveBeenCalledWith("pm_demo_1", expect.objectContaining({
+      allow_redisplay: "always",
+      billing_details: expect.objectContaining({
+        name: "student",
+        email: "student@example.test",
+        address: expect.objectContaining({ country: "US", postal_code: "42424" }),
+      }),
+    }));
+    expect(mocks.stripeCreate).toHaveBeenCalledWith(expect.objectContaining({
+      customer: "cus_demo_1",
+      metadata: { kind: "course", courseId: "paid-course", userId: "student-1" },
+      success_url: "https://academy.example/api/stripe/confirm?session_id={CHECKOUT_SESSION_ID}",
+    }));
+    const sessionParams = mocks.stripeCreate.mock.calls[0]?.[0];
+    expect(sessionParams).not.toHaveProperty("customer_email");
+    expect((mocks.db?.upserts || []).filter(({ table }) => table === "access")).toHaveLength(0);
+  });
+
+  it("creates a normal Checkout session for a demo donation with the donor saved on the test customer", async () => {
+    mocks.db = createFakeSupabase({ payment_methods: [{ key: "stripe", enabled: true }], donations: [] });
+    const response = await POST(request({ type: "donation", amountCents: 500, name: "Dana", email: "dana@example.test", demoCard: true }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ url: "https://stripe.example/session" });
+    expect(mocks.customerCreate).toHaveBeenCalledWith({ email: "dana@example.test", name: "Dana" });
+    expect(mocks.stripeCreate).toHaveBeenCalledWith(expect.objectContaining({
+      customer: "cus_demo_1",
+      metadata: { kind: "donation", name: "Dana", email: "dana@example.test" },
+    }));
+    expect(mocks.db.upserts).not.toContainEqual(expect.objectContaining({ table: "donations" }));
+  });
+
+  it("refuses demoCard checkout outside test mode", async () => {
+    mocks.stripeTestMode = false;
+    const response = await POST(request({ type: "course", courseId: "paid-course", demoCard: true }));
+    expect(response.status).toBe(503);
+    expect(mocks.customerCreate).not.toHaveBeenCalled();
+    expect(mocks.stripeCreate).not.toHaveBeenCalled();
+    expect((mocks.db?.upserts || []).filter(({ table }) => table === "access")).toHaveLength(0);
   });
 });

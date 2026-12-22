@@ -24,14 +24,14 @@ export default function DashboardOrders({ data, run, busy }: {
   const productName = (order: Row) => {
     if (order.course_id) {
       const course = courses.find((item) => item.id === order.course_id);
-      return course ? localizedField(lang, { ar: course.title_ar, en: course.title_en }) : tr("كورس");
+      return course ? localizedField(lang, { ar: course.title_ar, en: course.title_en, zh: course.title_zh }) : tr("كورس");
     }
     if (order.package_id) {
       const pack = packages.find((item) => item.id === order.package_id);
       return pack ? localizedField(lang, { ar: pack.title_ar, en: pack.title_en }) : tr("باقة");
     }
     const level = levels.find((item) => item.id === order.level_id);
-    return level ? localizedField(lang, { ar: level.title_ar, en: level.title_en }) : tr("مستوى");
+    return level ? localizedField(lang, { ar: level.title_ar, en: level.title_en, zh: level.title_zh }) : tr("مستوى");
   };
   const studentName = (order: Row) => {
     if (order.full_name) return order.full_name;

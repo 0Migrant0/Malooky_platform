@@ -4,16 +4,18 @@ import LocalizedDashboard from "@/components/LocalizedDashboard";
 import LocalizedPageFailure from "@/components/LocalizedPageFailure";
 import { loadPageData } from "@/lib/page-data";
 import { loadRequiredPageQueries } from "@/lib/server-page-queries";
+import { requestLang } from "@/lib/request-locale";
+import { localizedPath } from "@/lib/locale-path";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "لوحة التحكم" };
 
 export default async function DashPage() {
   const session = await loadPageData("dashboard-session", () => getUserFromCookies({ throwOnError: true }));
   if (!session.ok) return <LocalizedPageFailure reason={session.reason} />;
   const me = session.data;
-  if (!me) redirect("/api/auth/refresh?next=/dash");
-  if (me.role !== "admin") redirect("/my");
+  const lang = await requestLang();
+  if (!me) redirect(`/api/auth/refresh?next=${localizedPath(lang, "/dash")}`);
+  if (me.role !== "admin") redirect(localizedPath(lang, "/my"));
 
   const result = await loadPageData("dashboard", async () => {
     const db = supabaseAdmin();

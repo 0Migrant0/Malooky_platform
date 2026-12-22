@@ -2,8 +2,9 @@
  * ============================================================
  * MALOOKY — DESIGN TOKENS (المصدر الوحيد للهوية البصرية)
  * ============================================================
- * الهوية مستوحاة الآن من الشعار المرفق: فحمي دافئ، رمادي حجري، وعاجي.
- * حافظ على الألوان أحادية وهادئة حتى يبقى شكل الخط العربي هو نقطة التركيز.
+ * Modern Artistic Editorial: هوية أحادية اللون من الشعار —
+ * أسود حبري، فحمي، جرافيت، رمادي دافئ، عاجي دافئ، أبيض نقي،
+ * ضباب فضي وحجر ناعم. البنية تأتي من الخطوط والمساحات السالبة.
  */
 
 export const brand = {
@@ -17,33 +18,60 @@ export const brand = {
 } as const;
 
 export const palette = {
-  ink: "#403B3C",
-  primary: "#575152",
-  primaryDark: "#3C3738",
-  primarySoft: "#EEEBEB",
-  accent: "#8A8182",
-  accentDark: "#6C6465",
-  accentSoft: "#F0ECEC",
-  bg: "#F7F5F4",
-  surface: "#FFFDFC",
-  border: "#E6E1E1",
-  muted: "#777071",
-  success: "#2E7D32",
-  danger: "#C62828",
-  warning: "#B26A00",
-  gold: "#8E8586",
+  inkBlack: "#111111",
+  charcoal: "#252322",
+  graphite: "#625D5B",
+  warmGray: "#88817E",
+  warmIvory: "#F5F2ED",
+  pureWhite: "#FFFFFF",
+  silverMist: "#D5D1CE",
+  softStone: "#E8E4DF",
+  /* Aliases kept for existing components */
+  ivory: "#F5F2ED",
+  ink: "#111111",
+  inkDeep: "#111111",
+  primary: "#252322",
+  primaryDark: "#625D5B",
+  primarySoft: "#E8E4DF",
+  accent: "#111111",
+  accentDark: "#625D5B",
+  accentSoft: "#E8E4DF",
+  stone: "#E8E4DF",
+  brass: "#88817E",
+  gold: "#88817E",
+  goldInk: "#625D5B",
+  bg: "#F5F2ED",
+  bgDeep: "#E8E4DF",
+  surface: "#FFFFFF",
+  border: "#D5D1CE",
+  lineStrong: "rgba(37,35,34,0.3)",
+  muted: "#625D5B",
+  success: "#3F6B45",
+  danger: "#8A2E34",
+  warning: "#9A6A2A",
+  cream: "#F5F2ED",
 } as const;
 
 export const radii = {
-  sm: "8px",
-  md: "14px",
-  lg: "22px",
-  pill: "999px",
+  sm: "2px",
+  md: "2px",
+  lg: "4px",
+  pill: "2px",
 } as const;
 
 export const shadows = {
-  card: "0 10px 30px rgba(53,47,49,.08)",
-  pop: "0 18px 50px rgba(53,47,49,.16)",
+  card: "none",
+  pop: "0 24px 60px rgba(17,17,17,.18)",
+} as const;
+
+export const fonts = {
+  head: '"Alexandria", "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif',
+  body: '"IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif',
+  display: '"Amiri", "Alexandria", Georgia, serif',
+  ui: '"IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif',
+  editorialLatin: '"Cormorant Garamond", Georgia, serif',
+  uiLatin: '"Inter", system-ui, sans-serif',
+  mono: '"IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif',
 } as const;
 
 /**

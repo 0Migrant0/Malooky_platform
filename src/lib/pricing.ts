@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbClient } from "@/lib/d1/client";
 
 export type PurchaseKind = "course" | "package" | "level" | "consultation";
 
@@ -12,7 +12,7 @@ type Row = Record<string, unknown>;
  * Resolves the price from the database for the product being bought.
  * Unpublished courses, inactive packages and inactive consultation types are refused.
  */
-export async function resolvePurchase(db: SupabaseClient, kind: PurchaseKind, id: string): Promise<PurchaseTarget> {
+export async function resolvePurchase(db: DbClient, kind: PurchaseKind, id: string): Promise<PurchaseTarget> {
   if (!id) return { ok: false, notFound: true };
 
   if (kind === "course") {

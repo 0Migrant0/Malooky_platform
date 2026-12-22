@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "@/components/LocalizedLink";
 import { money } from "@/lib/ui";
 import { useLang } from "@/components/LangProvider";
 import { localizeApiError, type ApiErrorContext } from "@/lib/i18n";
+import { localizedPath } from "@/lib/locale-path";
 import { readApiResponse } from "@/lib/client-api";
 
 type Quote = { code: string; discountCents: number; totalCents: number } | null;
@@ -14,7 +16,9 @@ export default function EnrollBox({
   priceCents,
   isFree,
   loggedIn,
+  enrolled,
   stripeEnabled,
+  demoPayment,
   manualEnabled,
 }: {
   courseId: string;
@@ -22,7 +26,9 @@ export default function EnrollBox({
   priceCents: number | null;
   isFree: boolean;
   loggedIn: boolean;
+  enrolled: boolean;
   stripeEnabled: boolean;
+  demoPayment: boolean;
   manualEnabled: boolean;
 }) {
   const { lang, tr } = useLang();
@@ -42,10 +48,22 @@ export default function EnrollBox({
   const price = priceCents != null ? priceCents : 0;
   const total = quote?.totalCents ?? price;
 
-  async function goStripe() {
+  if (enrolled) {
+    return (
+      <div style={{ textAlign: "center" }}>
+        <div style={{ fontSize: 34 }}>✅</div>
+        <p style={{ fontWeight: 600, marginTop: 8 }}>{tr("أنت مسجّل في هذا الكورس")}</p>
+        <Link className="btn btn-primary" style={{ width: "100%", marginTop: 14 }} href={`/learn/${slug}`}>
+          {tr("متابعة التعلم")}
+        </Link>
+      </div>
+    );
+  }
+
+  async function goStripe(demoCard = false) {
     if (busy) return;
     if (!signedIn) {
-      window.location.href = `/login?next=/courses/${slug}`;
+      window.location.href = localizedPath(lang, `/login?next=/courses/${slug}`);
       return;
     }
     setBusy(true);
@@ -54,7 +72,7 @@ export default function EnrollBox({
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "course", courseId }),
+        body: JSON.stringify({ type: "course", courseId, ...(demoCard ? { demoCard: true } : {}) }),
       });
       const result = await readApiResponse(res, (data) => typeof data.url === "string" && data.url.length > 0);
       if (result.ok && typeof result.data.url === "string" && result.data.url) window.location.href = result.data.url;
@@ -99,7 +117,7 @@ export default function EnrollBox({
     e.preventDefault();
     if (busy) return;
     if (!signedIn) {
-      window.location.href = `/login?next=/courses/${slug}`;
+      window.location.href = localizedPath(lang, `/login?next=/courses/${slug}`);
       return;
     }
     if (!proof || !wa.trim()) {
@@ -144,7 +162,7 @@ export default function EnrollBox({
   return (
     <div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-        <span className="font-head" style={{ fontSize: 34, fontWeight: 700, color: "var(--primary)" }}>
+        <span className="price-figure" style={{ fontSize: 42, color: "var(--primary)" }}>
           {isFree ? tr("مجاني") : money(total)}
         </span>
         {!isFree && quote && quote.discountCents > 0 && (
@@ -154,7 +172,7 @@ export default function EnrollBox({
       </div>
 
       {isFree ? (
-        <button className="btn btn-primary" style={{ width: "100%", marginTop: 16 }} disabled={busy} onClick={goStripe}>
+        <button className="btn btn-primary" style={{ width: "100%", marginTop: 16 }} disabled={busy} onClick={() => goStripe()}>
           {signedIn ? tr("سجّل الآن مجاناً") : tr("سجّل للدخول أولاً")}
         </button>
       ) : (
@@ -171,9 +189,16 @@ export default function EnrollBox({
           )}
 
           {stripeEnabled && mode === "stripe" ? (
-            <button className="btn btn-primary" style={{ width: "100%", marginTop: 14 }} disabled={busy} onClick={goStripe}>
-              {busy ? "…" : signedIn ? tr("اشترك الآن") : tr("سجّل للدخول أولاً")}
-            </button>
+            <>
+              <button className="btn btn-primary" style={{ width: "100%", marginTop: 14 }} disabled={busy} onClick={() => goStripe(demoPayment)}>
+                {busy ? "…" : signedIn ? tr("اشترك الآن") : tr("سجّل للدخول أولاً")}
+              </button>
+              {demoPayment && (
+                <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>
+                  {tr("وضع الاختبار: تُملأ بطاقة Stripe التجريبية تلقائياً في صفحة الدفع.")}
+                </p>
+              )}
+            </>
           ) : manualEnabled ? (
             <form onSubmit={submitManual} style={{ display: "grid", gap: 10, marginTop: 14 }}>
               <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>

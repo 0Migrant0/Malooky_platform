@@ -1,10 +1,34 @@
 import { NextResponse } from "next/server";
-import { stripeClient, stripeEnabled, siteUrl, currency } from "@/lib/stripe";
+import type Stripe from "stripe";
+import { stripeClient, stripeEnabled, stripeTestMode, siteUrl, currency } from "@/lib/stripe";
 import { supabaseAdmin, getUserFromCookies } from "@/lib/supabase";
 import { rateLimit, clientIp } from "@/lib/ratelimit";
 import { apiErrorResponse, apiRoute, failedApiOperation } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
+
+const PAY_UNAVAILABLE = "الدفع غير متاح حالياً، حاول مرة أخرى لاحقاً.";
+const DEMO_CUSTOMER_EMAIL = "demo@malooky.test";
+const DEMO_CUSTOMER_NAME = "Malooky Demo";
+
+/**
+ * عميل Stripe تجريبي ببطاقة اختبار محفوظة (pm_card_visa) قابلة لإعادة العرض
+ * مع billing_details كاملة، فيعبّئ Stripe حقول البطاقة والاسم والبريد في صفحة
+ * الدفع بنفس مسار الدفع العادي. يعمل فقط عندما يكون مفتاح Stripe مفتاح اختبار.
+ */
+async function createDemoCustomer(stripe: Stripe, email: string, name: string): Promise<Stripe.Customer> {
+  const customer = await stripe.customers.create({ email, name });
+  const attached = await stripe.paymentMethods.attach("pm_card_visa", { customer: customer.id });
+  await stripe.paymentMethods.update(attached.id, {
+    allow_redisplay: "always",
+    billing_details: {
+      name,
+      email,
+      address: { country: "US", postal_code: "42424", line1: "1 Demo Street", city: "San Francisco", state: "CA" },
+    },
+  });
+  return customer;
+}
 
 async function postCheckout(req: Request) {
   let body: Record<string, unknown> | null;
@@ -19,6 +43,7 @@ async function postCheckout(req: Request) {
   if (!rl.ok) return apiErrorResponse(429, "طلبات كثيرة", "checkout");
   const type = String(body.type || "");
   if (type !== "donation" && type !== "course" && type !== "package") return apiErrorResponse(400, "نوع غير معروف", "checkout");
+  const demoCard = body.demoCard === true;
   // Online payment is operator-controlled: the dashboard toggle disables Stripe without
   // removing the integration. Free course enrollment does not need Stripe and stays open.
   const { data: stripeMethod } = await supabaseAdmin().from("payment_methods").select("enabled").eq("key", "stripe").maybeSingle();
@@ -27,7 +52,7 @@ async function postCheckout(req: Request) {
     const me = type === "donation" ? null : await getUserFromCookies({ throwOnError: true });
     const db = type === "donation" ? null : supabaseAdmin();
     if (type === "donation") {
-      if (!stripeEnabled() || !onlinePaymentEnabled) return apiErrorResponse(503, "الدفع غير متاح حالياً، حاول مرة أخرى لاحقاً.", "donation");
+      if (!stripeEnabled() || !onlinePaymentEnabled) return apiErrorResponse(503, PAY_UNAVAILABLE, "donation");
       const stripe = stripeClient();
       const rawAmount = body.amountCents;
       const amountCents = typeof rawAmount === "number" ? rawAmount : NaN;
@@ -36,6 +61,13 @@ async function postCheckout(req: Request) {
       }
       const base = siteUrl();
       if (!base) return apiErrorResponse(503, undefined, "checkout");
+      let demoCustomer: Stripe.Customer | null = null;
+      if (demoCard) {
+        if (!stripeTestMode()) return apiErrorResponse(503, PAY_UNAVAILABLE, "donation");
+        const donorEmail = String(body?.email || "").trim() || DEMO_CUSTOMER_EMAIL;
+        const donorName = String(body?.name || "").trim() || DEMO_CUSTOMER_NAME;
+        demoCustomer = await createDemoCustomer(stripe, donorEmail, donorName);
+      }
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items: [
@@ -48,8 +80,9 @@ async function postCheckout(req: Request) {
             quantity: 1,
           },
         ],
+        ...(demoCustomer ? { customer: demoCustomer.id } : {}),
         metadata: { kind: "donation", name: String(body?.name || ""), email: String(body?.email || "") },
-        success_url: `${base}/donate?thanks=1`,
+        success_url: `${base}/api/stripe/confirm?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${base}/donate`,
       });
       return NextResponse.json({ url: session.url });
@@ -73,10 +106,17 @@ async function postCheckout(req: Request) {
         if (accessError) return failedApiOperation("/api/stripe/checkout", accessError, "checkout");
         return NextResponse.json({ url: `/my?enrolled=${courseId}` });
       }
-      if (!stripeEnabled() || !onlinePaymentEnabled) return apiErrorResponse(503, "الدفع غير متاح حالياً، حاول مرة أخرى لاحقاً.", "checkout");
+      if (!stripeEnabled() || !onlinePaymentEnabled) return apiErrorResponse(503, PAY_UNAVAILABLE, "checkout");
       const stripe = stripeClient();
       const base = siteUrl();
       if (!base) return apiErrorResponse(503, undefined, "checkout");
+      let demoCustomer: Stripe.Customer | null = null;
+      if (demoCard) {
+        if (!stripeTestMode()) return apiErrorResponse(503, PAY_UNAVAILABLE, "checkout");
+        const demoEmail = me.email || DEMO_CUSTOMER_EMAIL;
+        const demoName = demoEmail.split("@")[0] || DEMO_CUSTOMER_NAME;
+        demoCustomer = await createDemoCustomer(stripe, demoEmail, demoName);
+      }
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items: c.stripe_price_id
@@ -91,25 +131,32 @@ async function postCheckout(req: Request) {
                 quantity: 1,
               },
             ],
+        ...(demoCustomer ? { customer: demoCustomer.id } : { customer_email: me.email }),
         metadata: { kind: "course", courseId, userId: me.id },
-        customer_email: me.email,
-        success_url: `${base}/my?checkout=success`,
+        success_url: `${base}/api/stripe/confirm?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${base}/courses?checkout=cancel`,
       });
       return NextResponse.json({ url: session.url });
     }
 
     if (type === "package") {
-      if (!stripeEnabled() || !onlinePaymentEnabled) return apiErrorResponse(503, "الدفع غير متاح حالياً، حاول مرة أخرى لاحقاً.", "checkout");
+      if (!stripeEnabled() || !onlinePaymentEnabled) return apiErrorResponse(503, PAY_UNAVAILABLE, "checkout");
       const stripe = stripeClient();
       const packageId = String(body?.packageId || "");
       const { data: pkg, error: packageError } = await db!.from("packages").select("*").eq("id", packageId).eq("is_active", true).maybeSingle();
       if (packageError) return failedApiOperation("/api/stripe/checkout", packageError, "checkout");
       if (!pkg) return apiErrorResponse(404, "الباقة غير موجودة", "checkout");
-      const base = siteUrl();
-      if (!base) return apiErrorResponse(503, undefined, "checkout");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const p = pkg as any;
+      const base = siteUrl();
+      if (!base) return apiErrorResponse(503, undefined, "checkout");
+      let demoCustomer: Stripe.Customer | null = null;
+      if (demoCard) {
+        if (!stripeTestMode()) return apiErrorResponse(503, PAY_UNAVAILABLE, "checkout");
+        const demoEmail = me.email || DEMO_CUSTOMER_EMAIL;
+        const demoName = demoEmail.split("@")[0] || DEMO_CUSTOMER_NAME;
+        demoCustomer = await createDemoCustomer(stripe, demoEmail, demoName);
+      }
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items: p.stripe_price_id
@@ -124,9 +171,9 @@ async function postCheckout(req: Request) {
                 quantity: 1,
               },
             ],
+        ...(demoCustomer ? { customer: demoCustomer.id } : { customer_email: me.email }),
         metadata: { kind: "package", packageId, userId: me.id },
-        customer_email: me.email,
-        success_url: `${base}/my?checkout=success`,
+        success_url: `${base}/api/stripe/confirm?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${base}/courses?checkout=cancel`,
       });
       return NextResponse.json({ url: session.url });

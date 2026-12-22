@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { supabaseAdmin, getUserFromCookies } from "@/lib/supabase";
 import type { Access, Course, Lesson, Level, Progress } from "@/lib/types";
@@ -7,8 +8,32 @@ import LocalizedLearnMessage from "@/components/LocalizedLearnMessage";
 import LocalizedPageFailure from "@/components/LocalizedPageFailure";
 import { loadPageData, requirePageQuery } from "@/lib/page-data";
 import { loadRequiredPageQueries } from "@/lib/server-page-queries";
+import { decodeSlug } from "@/lib/ui";
+import { requestLang } from "@/lib/request-locale";
+import { localizedPath } from "@/lib/locale-path";
+import { buildPageMetadata, notFoundMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const lang = await requestLang();
+  const path = `/learn/${slug}`;
+  try {
+    const result = await supabaseAdmin()
+      .from("courses")
+      .select("slug")
+      .eq("slug", decodeSlug(slug))
+      .eq("is_published", true)
+      .maybeSingle();
+    if (!result.error && !result.data) {
+      return notFoundMetadata(lang);
+    }
+  } catch {
+    // Use the generic learn page metadata if the lookup fails.
+  }
+  return buildPageMetadata({ lang, path });
+}
 
 export default async function LearnPage({
   params,
@@ -17,12 +42,13 @@ export default async function LearnPage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ level?: string; lesson?: string }>;
 }) {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = decodeSlug(rawSlug);
   const sp = await searchParams;
   const session = await loadPageData("learning-session", () => getUserFromCookies({ throwOnError: true }));
   if (!session.ok) return <LocalizedPageFailure reason={session.reason} />;
   const me = session.data;
-  if (!me) redirect("/login");
+  if (!me) redirect(localizedPath(await requestLang(), "/login"));
 
   const result = await loadPageData("learning", async () => {
     const db = supabaseAdmin();
@@ -49,7 +75,7 @@ export default async function LearnPage({
       course,
       levels,
       lessons: availableLessons.filter((lesson) => levels.some((level) => level.id === lesson.level_id)),
-      upcoming: upcomingLessons.map((lesson) => ({ id: lesson.id, level_id: lesson.level_id, subsection: lesson.subsection, title_ar: lesson.title_ar, title_en: lesson.title_en })),
+      upcoming: upcomingLessons.map((lesson) => ({ id: lesson.id, level_id: lesson.level_id, subsection: lesson.subsection, title_ar: lesson.title_ar, title_en: lesson.title_en, title_zh: lesson.title_zh })),
       access: (accessRes.data || []) as Access[],
       progress: (progressRes.data || []) as Progress[],
     };

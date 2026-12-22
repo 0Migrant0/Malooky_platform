@@ -4,16 +4,18 @@ import ContentManager from "@/components/ContentManager";
 import LocalizedPageFailure from "@/components/LocalizedPageFailure";
 import { loadPageData } from "@/lib/page-data";
 import { loadRequiredPageQueries } from "@/lib/server-page-queries";
+import { requestLang } from "@/lib/request-locale";
+import { localizedPath } from "@/lib/locale-path";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "إدارة المحتوى" };
 
 export default async function ContentAdminPage() {
   const session = await loadPageData("content-admin-session", () => getUserFromCookies({ throwOnError: true }));
   if (!session.ok) return <LocalizedPageFailure reason={session.reason} />;
   const me = session.data;
-  if (!me) redirect("/api/auth/refresh?next=/dash/content");
-  if (me.role !== "admin") redirect("/my");
+  const lang = await requestLang();
+  if (!me) redirect(`/api/auth/refresh?next=${localizedPath(lang, "/dash/content")}`);
+  if (me.role !== "admin") redirect(localizedPath(lang, "/my"));
 
   const result = await loadPageData("content-admin", async () => {
     const db = supabaseAdmin();

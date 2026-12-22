@@ -96,4 +96,83 @@ describe("shared API error contract", () => {
     expect(await response.json()).toEqual({ error: "الخدمة غير مهيأة حالياً، حاول مرة أخرى لاحقاً." });
     expect(logger).toHaveBeenCalledWith("[api-error]", { route: "/api/admin/action", classification: "unavailable" });
   });
+
+  it("reports an unreachable auth provider as 503, not 500", async () => {
+    const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchFailure = Object.assign(new Error("TypeError: fetch failed"), {
+      name: "AuthRetryableFetchError",
+      status: 0,
+    });
+
+    const response = unexpectedApiError("/api/auth/login", fetchFailure, "login");
+
+    expect(response.status).toBe(503);
+    expect(classifyApiErrorStatus(response.status)).toBe("unavailable");
+    expect(await response.json()).toEqual({
+      error: "قاعدة البيانات غير متاحة الآن — الخدمة قيد الاستعادة. حاول مرة أخرى بعد قليل.",
+    });
+    expect(logger).toHaveBeenCalledWith("[api-error]", { route: "/api/auth/login", classification: "unavailable" });
+  });
+
+  it("reports an unreachable database as 503 for PostgREST fetch failures", async () => {
+    const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchFailure = { code: "", message: "TypeError: fetch failed", details: "" };
+
+    const response = unexpectedApiError("/api/auth/login", fetchFailure, "login");
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "قاعدة البيانات غير متاحة الآن — الخدمة قيد الاستعادة. حاول مرة أخرى بعد قليل.",
+    });
+    expect(logger).toHaveBeenCalledWith("[api-error]", { route: "/api/auth/login", classification: "unavailable" });
+  });
+
+  it("reports the workerd fetch failure shape (internal error; reference) as 503", async () => {
+    const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+    const workerdFailure = Object.assign(new Error("internal error; reference = b5tegjklt2momnrf9svn2t9v"), {
+      remote: true,
+    });
+
+    const response = unexpectedApiError("/api/auth/login", workerdFailure, "login");
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "قاعدة البيانات غير متاحة الآن — الخدمة قيد الاستعادة. حاول مرة أخرى بعد قليل.",
+    });
+    expect(logger).toHaveBeenCalledWith("[api-error]", { route: "/api/auth/login", classification: "unavailable" });
+  });
+
+  it("reports a nested network cause and a status-0 wrapper as 503", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const wrapped = new Error("request failed", { cause: new Error("getaddrinfo ENOTFOUND db.example.co") });
+    const zeroStatus = { name: "AuthApiError", status: 0, message: "unknown" };
+
+    expect((await unexpectedApiError("/api/auth/login", wrapped, "login").json()).error).toBeDefined();
+    expect(unexpectedApiError("/api/auth/login", wrapped, "login").status).toBe(503);
+    expect(unexpectedApiError("/api/auth/login", zeroStatus, "login").status).toBe(503);
+  });
+
+  it("reports the Cloudflare shape (AuthRetryableFetchError status 530, no message) as 503", async () => {
+    const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cloudflareFailure = Object.assign(new Error(""), {
+      name: "AuthRetryableFetchError",
+      status: 530,
+    });
+
+    const response = unexpectedApiError("/api/auth/login", cloudflareFailure, "login");
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "قاعدة البيانات غير متاحة الآن — الخدمة قيد الاستعادة. حاول مرة أخرى بعد قليل.",
+    });
+    expect(logger).toHaveBeenCalledWith("[api-error]", { route: "/api/auth/login", classification: "unavailable" });
+  });
+
+  it("keeps real bugs as 500 even when the route talks to Supabase", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = unexpectedApiError("/api/auth/login", new TypeError("x is not a function"), "login");
+
+    expect(response.status).toBe(500);
+  });
 });

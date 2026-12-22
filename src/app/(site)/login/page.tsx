@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/LocalizedLink";
 import { useState } from "react";
 import { useLang } from "@/components/LangProvider";
 import { localizeApiError } from "@/lib/i18n";
+import { localizedPath } from "@/lib/locale-path";
 import { readApiResponse } from "@/lib/client-api";
 
 export default function LoginPage() {
@@ -28,7 +29,7 @@ export default function LoginPage() {
         setErr(result.error);
         return;
       }
-      window.location.href = result.data.role === "admin" ? "/dash" : "/my";
+      window.location.href = localizedPath(lang, result.data.role === "admin" ? "/dash" : "/my");
     } catch {
       setErr(undefined);
     } finally {
@@ -37,28 +38,29 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="container" style={{ maxWidth: 440, padding: "70px 20px" }}>
-      <div className="card pad">
+    <div className="container page-narrow">
+      <div className="auth-card">
+        <span className="eyebrow">{tr("ملوكي")}</span>
         <h1 className="section-title">{tr("الدخول إلى ملوكي")}</h1>
-        <p className="muted" style={{ marginTop: 4 }}>
+        <p className="muted" style={{ margin: "4px 0 0" }}>
           {tr("تابع تقدمك وكمّل من حيث توقفت.")}
         </p>
-        <form onSubmit={submit} style={{ display: "grid", gap: 14, marginTop: 20 }}>
+        <form onSubmit={submit} className="auth-form">
           <div>
-            <label className="label">{tr("البريد الإلكتروني")}</label>
-            <input className="input" type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setErr(null); }} placeholder="you@example.com" />
+            <label className="label" htmlFor="login-email">{tr("البريد الإلكتروني")}</label>
+            <input id="login-email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => { setEmail(e.target.value); setErr(null); }} placeholder="you@example.com" />
           </div>
           <div>
-            <label className="label">{tr("كلمة المرور")}</label>
-            <input className="input" type="password" required value={password} onChange={(e) => { setPassword(e.target.value); setErr(null); }} placeholder="••••••••" />
+            <label className="label" htmlFor="login-password">{tr("كلمة المرور")}</label>
+            <input id="login-password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => { setPassword(e.target.value); setErr(null); }} placeholder="••••••••" />
           </div>
           {err !== null && <div role="alert" style={{ color: "var(--danger)", fontSize: 14 }}>{localizeApiError(lang, err, "login")}</div>}
-          <button className="btn btn-primary" disabled={busy} type="submit">
+          <button className="btn btn-primary btn-lg" disabled={busy} type="submit">
             {busy ? tr("جارٍ الدخول…") : tr("دخول")}
           </button>
         </form>
-        <p className="muted" style={{ marginTop: 18, marginBottom: 0 }}>
-          {tr("ليس لديك حساب؟ أنشئ حساباً جديداً.")} <Link href="/signup">{tr("إنشاء حساب")}</Link>
+        <p className="muted" style={{ marginTop: 20, marginBottom: 0, fontSize: 14 }}>
+          {tr("ليس لديك حساب؟ أنشئ حساباً جديداً.")} <Link className="link-arrow" style={{ marginInlineStart: 6 }} href="/signup">{tr("إنشاء حساب")}</Link>
         </p>
       </div>
     </div>

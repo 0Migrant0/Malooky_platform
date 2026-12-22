@@ -1,34 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { configuredSiteOrigin } from "@/lib/site-origin";
 import "./globals.css";
+import { dirFor } from "@/lib/i18n";
+import { requestLang, requestPath } from "@/lib/request-locale";
+import { buildPageMetadata } from "@/lib/seo";
 
-const siteOrigin = configuredSiteOrigin();
-
-export const metadata: Metadata = {
-  ...(siteOrigin ? { metadataBase: new URL(siteOrigin) } : {}),
-  title: {
-    default: "ملوكي | أكاديمية الكاليجرافيتي العربي",
-    template: "%s | ملوكي",
-  },
-  description:
-    "منصة ملوكي التعليمية لتعلم فن الكاليجرافيتي العربي — كورسات مصورة باحترافية مع متابعة وتقييم مباشر.",
-  openGraph: {
-    title: "ملوكي | أكاديمية الكاليجرافيتي العربي",
-    description: "تعلّم فن الكاليجرافيتي بأسلوب عربي عصري، خطوة بخطوة.",
-    type: "website",
-    locale: "ar",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const [lang, path] = await Promise.all([requestLang(), requestPath()]);
+  return buildPageMetadata({ lang, path });
+}
 
 export const viewport: Viewport = {
-  themeColor: "#403b3c",
+  themeColor: "#F5F2ED",
   width: "device-width",
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await requestLang();
   return (
-    <html lang="ar" dir="rtl">
+    <html lang={lang} dir={dirFor(lang)}>
       <body>{children}</body>
     </html>
   );
