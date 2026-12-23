@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
 
 const mocks = vi.hoisted(() => ({
@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   user: { id: "student-1", email: "student@example.test", role: "student" } as { id: string; email: string; role: "student" } | null,
   retrieve: vi.fn(),
   stripeEnabled: true,
-  siteUrl: null as string | null,
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -15,26 +14,32 @@ vi.mock("@/lib/supabase", () => ({
 }));
 vi.mock("@/lib/stripe", () => ({
   stripeEnabled: () => mocks.stripeEnabled,
-  siteUrl: () => mocks.siteUrl,
   stripeClient: () => ({ checkout: { sessions: { retrieve: mocks.retrieve } } }),
 }));
 
 import { GET } from "./route";
 
-function request(sessionId = "cs_test_1") {
-  return new Request(`http://localhost/api/stripe/confirm?session_id=${sessionId}`);
+const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
+function request(sessionId = "cs_test_1", headers: Record<string, string> = {}) {
+  return new Request(`http://localhost/api/stripe/confirm?session_id=${sessionId}`, { headers });
 }
 
 describe("GET /api/stripe/confirm", () => {
   beforeEach(() => {
+    delete process.env.NEXT_PUBLIC_SITE_URL;
     mocks.user = { id: "student-1", email: "student@example.test", role: "student" };
     mocks.stripeEnabled = true;
-    mocks.siteUrl = null;
     mocks.db = createFakeSupabase({ courses: [{ id: "course-1", is_published: true }] });
     mocks.retrieve.mockReset().mockResolvedValue({
       payment_status: "paid",
       metadata: { kind: "course", userId: "student-1", courseId: "course-1" },
     });
+  });
+
+  afterEach(() => {
+    if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
   });
 
   it("grants access and redirects to my courses after a paid session", async () => {
@@ -135,9 +140,39 @@ describe("GET /api/stripe/confirm", () => {
   });
 
   it("redirects to the configured site origin", async () => {
-    mocks.siteUrl = "http://127.0.0.1:3000";
+    process.env.NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:3000";
     const response = await GET(request());
     expect(response.headers.get("location")).toBe("http://127.0.0.1:3000/my?checkout=success");
+  });
+
+  it("redirects to the public request origin over a loopback configured origin", async () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:3000";
+    const response = await GET(request("cs_test_1", {
+      host: "malooky-preview.freebuff.site",
+      "x-forwarded-host": "malooky-preview.freebuff.site",
+      "x-forwarded-proto": "https",
+    }));
+    expect(response.headers.get("location")).toBe("https://malooky-preview.freebuff.site/my?checkout=success");
+  });
+
+  it("redirects a donation return to the public request origin over a loopback configured origin", async () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:3000";
+    mocks.user = null;
+    mocks.db = createFakeSupabase({ donations: [] });
+    mocks.retrieve.mockResolvedValue({
+      id: "cs_test_donation_1",
+      payment_status: "paid",
+      amount_total: 500,
+      metadata: { kind: "donation", name: "Demo Donor", email: "donor@example.test" },
+    });
+
+    const response = await GET(request("cs_test_donation_1", {
+      host: "malooky-preview.freebuff.site",
+      "x-forwarded-host": "malooky-preview.freebuff.site",
+      "x-forwarded-proto": "https",
+    }));
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://malooky-preview.freebuff.site/donate?thanks=1");
   });
 
   it("redirects to login when there is no session", async () => {

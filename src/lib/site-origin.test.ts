@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { configuredSiteOrigin } from "./site-origin";
+import { configuredSiteOrigin, paymentReturnOrigin, requestOrigin } from "./site-origin";
 
 const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
@@ -51,6 +51,32 @@ describe("configured canonical site origin", () => {
     "does not accept missing or non-origin configuration: %s",
     (value) => expect(configuredSiteOrigin(value)).toBeNull(),
   );
+
+  it("reads the request origin from proxy headers or the request URL", () => {
+    expect(requestOrigin(new Request("http://localhost/api/stripe/checkout"))).toBe("http://localhost");
+    expect(requestOrigin(new Request("https://preview.example/api/stripe/checkout", {
+      headers: { "x-forwarded-host": "malooky-preview.freebuff.site", "x-forwarded-proto": "https" },
+    }))).toBe("https://malooky-preview.freebuff.site");
+    expect(requestOrigin(new Request("https://preview.example/api", {
+      headers: { "x-forwarded-host": "a.example, b.example" },
+    }))).toBe("https://a.example");
+  });
+
+  it("uses a public request origin for payment returns over a loopback configured origin", () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:3000";
+    const publicRequest = new Request("http://localhost/api/stripe/checkout", {
+      headers: { "x-forwarded-host": "malooky-preview.freebuff.site", "x-forwarded-proto": "https" },
+    });
+    expect(paymentReturnOrigin(publicRequest)).toBe("https://malooky-preview.freebuff.site");
+    expect(paymentReturnOrigin(new Request("http://localhost/api/stripe/checkout"))).toBe("http://127.0.0.1:3000");
+  });
+
+  it("falls back to a configured public origin and returns null when nothing is usable", () => {
+    const localRequest = new Request("http://localhost/api/stripe/checkout");
+    expect(paymentReturnOrigin(localRequest)).toBeNull();
+    process.env.NEXT_PUBLIC_SITE_URL = "https://academy.example";
+    expect(paymentReturnOrigin(localRequest)).toBe("https://academy.example");
+  });
 
   it("renders the configured origin in the footer", async () => {
     const html = await renderFooter("https://academy.example/");

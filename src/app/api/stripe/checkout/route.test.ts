@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
 
 const mocks = vi.hoisted(() => ({
@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   customerCreate: vi.fn(async (params: Record<string, unknown>) => { void params; return { id: "cus_demo_1" }; }),
   paymentMethodAttach: vi.fn(async (id: string, params: Record<string, unknown>) => { void id; void params; return { id: "pm_demo_1" }; }),
   paymentMethodUpdate: vi.fn(async (id: string, params: Record<string, unknown>) => { void id; void params; return { id: "pm_demo_1" }; }),
-  siteOrigin: "https://academy.example" as string | null,
   stripeEnabled: true,
   stripeTestMode: true,
 }));
@@ -26,16 +25,22 @@ vi.mock("@/lib/stripe", () => ({
     paymentMethods: { attach: mocks.paymentMethodAttach, update: mocks.paymentMethodUpdate },
     prices: { retrieve: vi.fn(async () => ({ unit_amount: 1200, currency: "usd" })) },
   }),
-  siteUrl: () => mocks.siteOrigin,
   currency: () => "USD",
 }));
 
 import { POST } from "./route";
 
-function request(body: string | object) {
+const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
+afterEach(() => {
+  if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+  else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+});
+
+function request(body: string | object, headers: Record<string, string> = {}) {
   return new Request("http://localhost/api/stripe/checkout", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -55,7 +60,7 @@ describe("POST /api/stripe/checkout", () => {
     mocks.customerCreate.mockClear();
     mocks.paymentMethodAttach.mockClear();
     mocks.paymentMethodUpdate.mockClear();
-    mocks.siteOrigin = "https://academy.example";
+    process.env.NEXT_PUBLIC_SITE_URL = "https://academy.example";
     mocks.stripeEnabled = true;
     mocks.stripeTestMode = true;
   });
@@ -100,8 +105,23 @@ describe("POST /api/stripe/checkout", () => {
     }));
   });
 
+  it("uses the public request origin when the configured origin is loopback", async () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:3000";
+
+    await POST(request({ type: "donation", amountCents: 500 }, {
+      host: "malooky-preview.freebuff.site",
+      "x-forwarded-host": "malooky-preview.freebuff.site",
+      "x-forwarded-proto": "https",
+    }));
+
+    expect(mocks.stripeCreate).toHaveBeenCalledWith(expect.objectContaining({
+      success_url: "https://malooky-preview.freebuff.site/api/stripe/confirm?session_id={CHECKOUT_SESSION_ID}",
+      cancel_url: "https://malooky-preview.freebuff.site/donate",
+    }));
+  });
+
   it("does not create a checkout session when no canonical origin is configured", async () => {
-    mocks.siteOrigin = null;
+    delete process.env.NEXT_PUBLIC_SITE_URL;
 
     const response = await POST(request({ type: "donation", amountCents: 500 }));
 
@@ -113,7 +133,7 @@ describe("POST /api/stripe/checkout", () => {
     { body: { type: "course", courseId: "paid-course" }, label: "paid course" },
     { body: { type: "package", packageId: "package-1" }, label: "package" },
   ])("does not create a $label session without the configured origin", async ({ body }) => {
-    mocks.siteOrigin = null;
+    delete process.env.NEXT_PUBLIC_SITE_URL;
 
     const response = await POST(request(body));
 

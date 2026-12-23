@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { stripeClient, stripeEnabled, siteUrl } from "@/lib/stripe";
+import { stripeClient, stripeEnabled } from "@/lib/stripe";
+import { paymentReturnOrigin } from "@/lib/site-origin";
 import { getUserFromCookies } from "@/lib/supabase";
 import { rateLimit, clientIp } from "@/lib/ratelimit";
 import { apiErrorResponse, apiRoute, failedApiOperation } from "@/lib/api-error";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  */
 async function getConfirm(req: Request) {
   const url = new URL(req.url);
-  const origin = siteUrl() ?? url.origin;
+  const origin = paymentReturnOrigin(req) ?? url.origin;
   const sessionId = url.searchParams.get("session_id") || "";
   const rl = rateLimit(`confirm:${clientIp(req)}`, 20, 60_000);
   if (!rl.ok) return apiErrorResponse(429, "طلبات كثيرة", "checkout");

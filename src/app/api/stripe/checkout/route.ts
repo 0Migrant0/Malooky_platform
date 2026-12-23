@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { stripeClient, stripeEnabled, stripeTestMode, siteUrl, currency } from "@/lib/stripe";
+import { stripeClient, stripeEnabled, stripeTestMode, currency } from "@/lib/stripe";
+import { paymentReturnOrigin } from "@/lib/site-origin";
 import { supabaseAdmin, getUserFromCookies } from "@/lib/supabase";
 import { rateLimit, clientIp } from "@/lib/ratelimit";
 import { apiErrorResponse, apiRoute, failedApiOperation } from "@/lib/api-error";
@@ -59,7 +60,7 @@ async function postCheckout(req: Request) {
       if (!Number.isSafeInteger(amountCents) || amountCents < 100) {
         return apiErrorResponse(400, "مبلغ غير صالح", "donation");
       }
-      const base = siteUrl();
+      const base = paymentReturnOrigin(req);
       if (!base) return apiErrorResponse(503, undefined, "checkout");
       let demoCustomer: Stripe.Customer | null = null;
       if (demoCard) {
@@ -108,7 +109,7 @@ async function postCheckout(req: Request) {
       }
       if (!stripeEnabled() || !onlinePaymentEnabled) return apiErrorResponse(503, PAY_UNAVAILABLE, "checkout");
       const stripe = stripeClient();
-      const base = siteUrl();
+      const base = paymentReturnOrigin(req);
       if (!base) return apiErrorResponse(503, undefined, "checkout");
       let demoCustomer: Stripe.Customer | null = null;
       if (demoCard) {
@@ -148,7 +149,7 @@ async function postCheckout(req: Request) {
       if (!pkg) return apiErrorResponse(404, "الباقة غير موجودة", "checkout");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const p = pkg as any;
-      const base = siteUrl();
+      const base = paymentReturnOrigin(req);
       if (!base) return apiErrorResponse(503, undefined, "checkout");
       let demoCustomer: Stripe.Customer | null = null;
       if (demoCard) {
